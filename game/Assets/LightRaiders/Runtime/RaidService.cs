@@ -61,6 +61,9 @@ namespace LightRaiders
         /// <summary>A Herald sang to the end (#60).</summary>
         public void ServerFinishSong() => _raid.FinishSong();
 
+        /// <summary>Server: an idle Exfil site has just been called.</summary>
+        public void ServerCallExfil() => _raid.CallExfil();
+
         public void SetNetworkManager(NetworkManager networkManager)
         {
             _networkManager = networkManager;

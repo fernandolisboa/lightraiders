@@ -76,6 +76,9 @@ namespace LightRaiders.Core
         public void ThroneManifested() => DeathIsFinal = InProgress;
 
         /// <summary>Does nothing while no raid is in progress.</summary>
+        public void CallExfil() => _escalation?.CallExfil();
+
+        /// <summary>Does nothing while no raid is in progress.</summary>
         public void DebugJump() => _escalation?.DebugJump();
 
         private IReadOnlyList<ChoirRank> TakeUnlocked()

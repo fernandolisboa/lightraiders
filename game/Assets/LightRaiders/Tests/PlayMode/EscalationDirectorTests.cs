@@ -35,7 +35,7 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
-            AddDirector(server, OffScreen, new[] { PowerPrefabPath, ChoristerPrefabPath }, new Vector3(0f, 0f, 16f), OffScreen);
+            AddDirector(server, new[] { PowerPrefabPath, ChoristerPrefabPath }, PatrolAwayFrom(OffScreen), new Vector3(0f, 0f, 16f), OffScreen);
 
             yield return _harness.WaitUntil(() => Units(server).Count > 0, "Nothing manifested.");
             List<ChoirUnit> first = Units(server);
@@ -102,7 +102,7 @@ namespace LightRaiders.Tests
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
             // Choristers alone: what a pack leaves of the budget never buys another.
-            AddDirector(server, OffScreen, new[] { ChoristerPrefabPath }, OffScreen);
+            AddDirector(server, new[] { ChoristerPrefabPath }, PatrolAwayFrom(OffScreen), OffScreen);
             yield return _harness.WaitUntil(() => Units(server).Count > 0, "Nothing manifested.");
 
             foreach (ChoirUnit unit in Units(server))
@@ -157,7 +157,7 @@ namespace LightRaiders.Tests
             server.GetComponent<LayerService>().ServerMove(inside.Server, OtherLayer);
             RaidService raid = server.GetComponent<RaidService>();
             MakeWalkable(server);
-            AddDirector(server, OffScreen, new[] { ThronePrefabPath }, OffScreen);
+            AddDirector(server, new[] { ThronePrefabPath }, PatrolAwayFrom(OffScreen), OffScreen);
 
             while (raid.Escalation < 70f)
                 yield return Jump(raid, outside.Client);

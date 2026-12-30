@@ -33,7 +33,7 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
-            AddDirector(server, OffScreen, new[] { PowerPrefabPath, ChoristerPrefabPath }, OffScreen);
+            AddDirector(server, new[] { PowerPrefabPath, ChoristerPrefabPath }, PatrolAwayFrom(OffScreen), OffScreen);
             RaidService raid = server.GetComponent<RaidService>();
 
             Herald herald = SpawnHerald(server, InPlace);
@@ -60,7 +60,7 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
-            AddDirector(server, OffScreen, new[] { PowerPrefabPath, ChoristerPrefabPath }, OffScreen);
+            AddDirector(server, new[] { PowerPrefabPath, ChoristerPrefabPath }, PatrolAwayFrom(OffScreen), OffScreen);
             RaidService raid = server.GetComponent<RaidService>();
 
             Herald herald = SpawnHerald(server, InPlace);
@@ -86,7 +86,7 @@ namespace LightRaiders.Tests
             NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
-            EscalationDirector director = AddDirector(server, OffScreen, new[] { ChoristerPrefabPath }, OffScreen);
+            EscalationDirector director = AddDirector(server, new[] { ChoristerPrefabPath }, PatrolAwayFrom(OffScreen), OffScreen);
             for (int i = 0; i < ChoirTuning.UnitCap - 3; i++)
                 Spawn(server, ChoristerPrefabPath, OffScreen);
             yield return _harness.WaitForServerTicks(server, 5);

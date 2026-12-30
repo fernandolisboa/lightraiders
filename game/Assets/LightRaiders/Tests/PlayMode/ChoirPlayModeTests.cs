@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FishNet.Managing;
 using FishNet.Object;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -142,10 +143,22 @@ namespace LightRaiders.Tests
             return box;
         }
 
-        /// <summary>Has the director populate from these points, its groups patrolling the route that starts at <paramref name="patrolStart"/>.</summary>
-        protected EscalationDirector AddDirector(NetworkManager server, Vector3 patrolStart, string[] prefabPaths, params Vector3[] positions)
+        protected static List<ChoirUnit> Units(NetworkManager server) =>
+            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
+
+        /// <summary>Puts every box made so far under one map root, and builds its NavMesh as a started server does.</summary>
+        protected void MakeWalkable(NetworkManager server)
         {
-            PatrolRoute route = CreateRoute(patrolStart, patrolStart + new Vector3(0f, 0f, 20f));
+            GameObject map = new GameObject("TestMap");
+            foreach (GameObject sceneObject in _sceneObjects)
+                sceneObject.transform.SetParent(map.transform);
+            _sceneObjects.Add(map);
+            map.AddComponent<ChoirNavMesh>().SetNetworkManager(server);
+        }
+
+        /// <summary>A director whose groups all walk one route.</summary>
+        protected EscalationDirector AddDirector(NetworkManager server, string[] prefabPaths, PatrolRoute route, params Vector3[] positions)
+        {
             ManifestPoint[] points = positions.Select(position =>
             {
                 GameObject point = new GameObject("TestManifestPoint");
@@ -163,18 +176,7 @@ namespace LightRaiders.Tests
             return director;
         }
 
-        protected static List<ChoirUnit> Units(NetworkManager server) =>
-            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
-
-        /// <summary>Puts every box made so far under one map root, and builds its NavMesh as a started server does.</summary>
-        protected void MakeWalkable(NetworkManager server)
-        {
-            GameObject map = new GameObject("TestMap");
-            foreach (GameObject sceneObject in _sceneObjects)
-                sceneObject.transform.SetParent(map.transform);
-            _sceneObjects.Add(map);
-            map.AddComponent<ChoirNavMesh>().SetNetworkManager(server);
-        }
+        protected PatrolRoute PatrolAwayFrom(Vector3 start) => CreateRoute(start, start + new Vector3(0f, 0f, 20f));
 
         protected PatrolRoute CreateRoute(params Vector3[] waypoints)
         {

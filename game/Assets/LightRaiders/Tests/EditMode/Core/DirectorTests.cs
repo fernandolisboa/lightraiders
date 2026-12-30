@@ -378,6 +378,53 @@ namespace LightRaiders.Tests
             }
         }
 
+        [TestCase(10f, 1)]
+        [TestCase(50f, 2)]
+        [TestCase(79f, 3)]
+        public void AnExfilWave_IsWorthHalfTheBudget(float escalation, int raiders)
+        {
+            for (int seed = 0; seed < 100; seed++)
+            {
+                IReadOnlyList<(ChoirRank Rank, int Count)> wave = NewDirector(seed, AllRanks, FarAway).PickWave(escalation, raiders);
+
+                Assert.That(wave.Sum(group => ChoirTuning.Cost(group.Rank) * group.Count),
+                    Is.EqualTo(LiveBudget.Points(escalation, raiders) / 2));
+                Assert.That(wave.Select(group => group.Rank), Has.None.EqualTo(ChoirRank.Throne));
+                Assert.That(wave.Select(group => ChoirTuning.UnlocksAt(group.Rank)), Is.All.LessThanOrEqualTo(escalation));
+                Assert.That(wave.All(group => group.Count >= 1 && group.Count <= ChoirTuning.GroupSize(group.Rank).Max));
+            }
+        }
+
+        [Test]
+        public void GroupsOfAWave_TakeTurnsAtTheNearestSites()
+        {
+            Director director = NewDirector(1, AllRanks, Site(140f, 0f), Site(20f, 0f), Site(30f, 0f), Site(40f, 0f));
+
+            List<int> sites = Enumerable.Range(0, 4).Select(group =>
+            {
+                director.TryPickReinforcementSite(0f, 0f, AtTheOrigin, out int site, group);
+                return site;
+            }).ToList();
+
+            Assert.That(sites, Is.EqualTo(new[] { 1, 2, 3, 1 }));
+        }
+
+        [Test]
+        public void GroupsOfAWave_WaitAroundTheSite_UntilItDeparts()
+        {
+            List<GuardPost> posts = Enumerable.Range(0, 16).Select(group => GuardPost.Around(10f, 20f, group, 1350)).ToList();
+
+            Assert.That((posts[0].X, posts[0].Z), Is.EqualTo((10f, 20f)));
+            Assert.That(posts.Select(post => post.UntilTick), Is.All.EqualTo(1350));
+            for (int i = 0; i < posts.Count; i++)
+            {
+                Assert.That(Math.Sqrt(Math.Pow(posts[i].X - 10f, 2) + Math.Pow(posts[i].Z - 20f, 2)),
+                    Is.LessThanOrEqualTo(ChoirTuning.ExfilWaveSpreadMeters + 0.001));
+                for (int j = 0; j < i; j++)
+                    Assert.That(Math.Sqrt(Math.Pow(posts[i].X - posts[j].X, 2) + Math.Pow(posts[i].Z - posts[j].Z, 2)), Is.GreaterThan(0.8));
+            }
+        }
+
         [TestCase(39, true)]
         [TestCase(42, false)]
         public void Reinforcements_CountTowardTheCap(int reinforcements, bool manifests)

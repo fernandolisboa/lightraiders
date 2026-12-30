@@ -167,6 +167,18 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void AnExfilCall_Adds10_AndNothingWithoutARaid()
+        {
+            var idle = new Raid();
+            idle.CallExfil();
+            Assert.That(idle.Escalation, Is.EqualTo(0f));
+
+            Raid raid = RaidInProgress();
+            raid.CallExfil();
+            Assert.That(raid.Escalation, Is.EqualTo(ChoirTuning.ExfilCallStep));
+        }
+
+        [Test]
         public void DebugJump_DoesNothing_WithoutARaid()
         {
             var raid = new Raid();
