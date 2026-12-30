@@ -74,8 +74,8 @@ namespace LightRaiders.Editor
             BuildEmitterSpawner(networkManager, emitterPosts);
             HudGenerator.BuildHud(networkManager);
 
-            /* Build-settings registration is deliberately unnecessary: editor and MPPM
-             * play modes use the currently open scene, and there are no standalone builds yet. */
+            /* Not registered in the Build Settings on purpose: editor and MPPM play modes use
+             * the currently open scene, and the Windows build opens on Matins alone. */
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();

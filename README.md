@@ -26,6 +26,7 @@ Humanity's last machine sang the Hymn, and the Light ignited — a never-setting
 | [`CONTEXT.md`](CONTEXT.md) | The domain glossary — canonical terms for everything (Raider, the Fold, Lumen, the Choir, Layers, Escalation…). Use these words exactly. |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records. Decided and closed — don't re-litigate. |
 | [`docs/vertical-slice-plan.md`](docs/vertical-slice-plan.md) | The build plan: 8 phases, exit criteria, the deferred-scope contract, standing risks. |
+| [`docs/windows-build.md`](docs/windows-build.md) | How the **Run workflow** button builds the game for Windows and publishes it in Releases. |
 | [`docs/research/`](docs/research/) | Cited market and tech research behind the decisions. |
 | [`docs/handoffs/`](docs/handoffs/) | Session handoffs — each work phase starts by reading the latest one. |
 | [`docs/agents/`](docs/agents/) | Agent-skill config: issue tracker conventions, triage labels, domain-doc rules. |

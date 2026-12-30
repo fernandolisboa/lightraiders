@@ -1,0 +1,4 @@
+# Unity Build Automation reaches this repository over SSH with a key that is not its own, which may
+# not be enough for LFS. Over HTTPS anyone can read the LFS files of a public repository.
+[lfs]
+	url = https://github.com/fernandolisboa/lightraiders.git/info/lfs

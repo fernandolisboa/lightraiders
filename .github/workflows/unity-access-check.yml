@@ -1,0 +1,38 @@
+name: Unity access check
+
+# Spends no Unity build minutes. The button also writes the build target; a pull request run only reads.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/**
+      - build/**
+      - game/ProjectSettings/**
+
+permissions:
+  contents: read
+
+# Shared by every workflow that writes the build target. A pull request run writes nothing, so it
+# stays out: it must not wait for a build, nor push a waiting one out of the queue.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('unity-access-check-{0}', github.ref) || 'unity-build-target' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test the build scripts
+        run: node --test build/*.test.mjs
+      # A pull request from a fork gets no secrets.
+      - name: Check access
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
+          UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
+        run: node build/check-access.mjs
