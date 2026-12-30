@@ -158,7 +158,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a1733672bdc140b4b9634148e258cf77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: LightRaiders.Runtime::LightRaiders.ChoirUnit
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 6870702810807680275}
+  _networkObjectCache: {fileID: 0}
   _rank: 1
+  _remnantPrefab: {fileID: 4433709594424519700, guid: 1f640acfc9cb4df3bc1e6890f87974e7, type: 3}
 --- !u!114 &7301846205517734911
 MonoBehaviour:
   m_ObjectHideFlags: 0

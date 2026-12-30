@@ -19,6 +19,8 @@ namespace LightRaiders
     public struct ExtractedBroadcast : IBroadcast
     {
         public ExtractionRoute Route;
+        /// <summary>Choir Remnants carried out.</summary>
+        public int Remnants;
     }
 
     /// <summary>Client → server (debug, Phase 2): respawn my extracted Raider.</summary>
@@ -106,12 +108,14 @@ namespace LightRaiders
                 return;
 
             NetworkConnection owner = raider.Owner;
+            // Read before the despawn takes the Raider.
+            int remnants = raider.TryGetComponent(out RaiderRemnants carried) ? carried.Count : 0;
             _networkManager.ServerManager.Despawn(raider);
 
             if (owner != null && owner.IsActive)
             {
                 _extracted.Add(owner);
-                _networkManager.ServerManager.Broadcast(owner, new ExtractedBroadcast { Route = route });
+                _networkManager.ServerManager.Broadcast(owner, new ExtractedBroadcast { Route = route, Remnants = remnants });
             }
         }
 

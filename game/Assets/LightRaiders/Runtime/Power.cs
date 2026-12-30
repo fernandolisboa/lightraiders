@@ -11,7 +11,7 @@ namespace LightRaiders
     /// server it gathers what it perceives, <see cref="PowerBrain"/> decides, and it carries the answer out
     /// (ADR-0005, ADR-0009). Clients draw the wind-up from the replicated state and the tick it began.
     /// </summary>
-    [RequireComponent(typeof(Health))]
+    [RequireComponent(typeof(ChoirUnit))]
     public sealed class Power : NetworkBehaviour
     {
         /* Bolts start at the back of the Power's own body, which they pass through. Raiders can stand inside
@@ -30,7 +30,6 @@ namespace LightRaiders
 
         private readonly List<PerceivedRaider> _raiders = new List<PerceivedRaider>();
         private PowerBrain _brain;
-        private Health _health;
 
         public PowerState State => _state.Value;
         public uint StateStartTick => _stateStartTick.Value;
@@ -41,15 +40,11 @@ namespace LightRaiders
         {
             _brain = new PowerBrain(base.TimeManager.TickRate);
             PublishState();
-            _health = GetComponent<Health>();
-            _health.Died += OnDied;
             base.TimeManager.OnTick += ServerTick;
         }
 
         public override void OnStopServer()
         {
-            if (_health != null)
-                _health.Died -= OnDied;
             if (base.TimeManager != null)
                 base.TimeManager.OnTick -= ServerTick;
         }
@@ -110,7 +105,5 @@ namespace LightRaiders
             LayerMember.StampBeforeSpawn(bolt, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(bolt);
         }
-
-        private void OnDied() => Despawn();
     }
 }

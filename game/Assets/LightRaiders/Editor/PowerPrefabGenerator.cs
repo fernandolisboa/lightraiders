@@ -41,7 +41,13 @@ namespace LightRaiders.Editor
             SetField(health, "_maxShield", max => max.intValue = 0);
             SetField(health, "_maxHealth", max => max.intValue = PowerTuning.MaxHealth);
 
-            root.AddComponent<ChoirUnit>().SetRank(ChoirRank.Power);
+            ChoirUnit unit = root.AddComponent<ChoirUnit>();
+            unit.SetRank(ChoirRank.Power);
+            NetworkObject remnantPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.ChoirRemnantPrefab);
+            if (remnantPrefab == null)
+                throw new InvalidOperationException(
+                    "Choir Remnant prefab missing at '" + SessionAssetPaths.ChoirRemnantPrefab + "' - ChoirRemnantPrefabGenerator.Generate() must run first.");
+            SetField(unit, "_remnantPrefab", prefab => prefab.objectReferenceValue = remnantPrefab);
 
             // The Power turns to face its target.
             ProjectilePrefabGenerator.AddNetworkTransform(root);
