@@ -1,0 +1,26 @@
+name: Core tests
+
+# The engine-free core needs no Unity license, so it is checked on every push.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Run the core tests
+        run: dotnet test dotnet/Core.Tests -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Compile the same tests against what Unity has
+        run: dotnet build dotnet/Core.Tests.UnityCompat

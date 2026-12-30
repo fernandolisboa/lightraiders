@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile only: the tests must not use an API that Unity's profile or NUnit lacks. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/LightRaiders/Tests/EditMode/Core/**/*.cs" />
+    <ProjectReference Include="../Core/LightRaiders.Core.csproj" />
+    <PackageReference Include="NUnit" Version="[3.5.0]" NoWarn="NU1701" />
+  </ItemGroup>
+</Project>
