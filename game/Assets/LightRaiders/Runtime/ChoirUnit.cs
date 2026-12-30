@@ -1,4 +1,3 @@
-using System;
 using FishNet.Object;
 using LightRaiders.Core;
 using UnityEngine;
@@ -26,7 +25,7 @@ namespace LightRaiders
 
         public override void OnStartServer()
         {
-            _random = new System.Random(HashCode.Combine(base.ObjectId, base.TimeManager.Tick));
+            _random = new System.Random(unchecked(base.ObjectId * 397 ^ (int)base.TimeManager.Tick));
             _health = GetComponent<Health>();
             _health.Died += OnDied;
         }

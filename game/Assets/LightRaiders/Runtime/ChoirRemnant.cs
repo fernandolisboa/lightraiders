@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using FishNet.Connection;
 using FishNet.Object;
 using LightRaiders.Core;
 using UnityEngine;
@@ -12,6 +11,7 @@ namespace LightRaiders
     /// </summary>
     public sealed class ChoirRemnant : NetworkBehaviour
     {
+        private readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
         private readonly List<RaiderRemnants> _raiders = new List<RaiderRemnants>();
         private readonly List<float> _sqrDistances = new List<float>();
 
@@ -42,20 +42,16 @@ namespace LightRaiders
         {
             _raiders.Clear();
             _sqrDistances.Clear();
-            int layer = LayerMember.ServerLayerOf(this);
-            foreach (NetworkConnection connection in base.ServerManager.Clients.Values)
+            ChoirSenses.RaidersInLayerOf(this, _inLayer);
+            foreach (NetworkObject owned in _inLayer)
             {
-                foreach (NetworkObject owned in connection.Objects)
-                {
-                    if (owned == null || !owned.TryGetComponent(out RaiderRemnants raider)
-                        || LayerMember.ServerLayerOf(owned) != layer || !owned.GetComponent<Health>().IsAlive)
-                        continue;
+                if (!owned.TryGetComponent(out RaiderRemnants raider) || !owned.GetComponent<Health>().IsAlive)
+                    continue;
 
-                    Vector3 offset = owned.transform.position - transform.position;
-                    offset.y = 0f;
-                    _raiders.Add(raider);
-                    _sqrDistances.Add(offset.sqrMagnitude);
-                }
+                Vector3 offset = owned.transform.position - transform.position;
+                offset.y = 0f;
+                _raiders.Add(raider);
+                _sqrDistances.Add(offset.sqrMagnitude);
             }
         }
     }

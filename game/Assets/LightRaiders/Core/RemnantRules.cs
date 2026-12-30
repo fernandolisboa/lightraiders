@@ -7,11 +7,8 @@ namespace LightRaiders.Core
     public static class RemnantRules
     {
         public const float PickupRadiusMeters = 1f;
-        private const double ChoristerDropChance = 0.1;
 
-        public static double DropChance(ChoirRank rank) => rank == ChoirRank.Chorister ? ChoristerDropChance : 1;
-
-        public static bool Drops(ChoirRank rank, Random random) => random.NextDouble() < DropChance(rank);
+        public static bool Drops(ChoirRank rank, Random random) => random.NextDouble() < ChoirTuning.RemnantDropChance(rank);
 
         /// <summary>
         /// The index of the nearest Raider within reach, or -1. One Remnant has one collector; at equal
