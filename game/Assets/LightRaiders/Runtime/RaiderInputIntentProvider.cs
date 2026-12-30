@@ -94,6 +94,7 @@ namespace LightRaiders
             _moveAction?.Disable();
             _attackAction?.Disable();
             _interactAction?.Disable();
+            _shieldCellAction?.Disable();
         }
     }
 }
