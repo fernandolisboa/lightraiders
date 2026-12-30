@@ -115,7 +115,7 @@ namespace LightRaiders
                  * zero on the same tick the shot lands; world-geometry hits carry
                  * no target. */
                 if (damageable != null)
-                    damageable.ApplyDamageOnServer(_damage, _shooter);
+                    damageable.ApplyDamageOnServer(_damage, _shooter, -forward);
 
                 /* Place the server object at the surface/target for its final
                  * tick so the server-truth stop pose is the hit point. Observers
