@@ -45,6 +45,9 @@ namespace LightRaiders
 
         public ChoirRank Rank => _rank;
 
+        /// <summary>Server only: brought by a song or a wave, so it spends none of the live budget.</summary>
+        public bool IsReinforcement { get; private set; }
+
         /// <summary>A unit that nobody assigned is a group of its own.</summary>
         public ChoirGroup Group { get; private set; } = new ChoirGroup();
 
@@ -53,6 +56,16 @@ namespace LightRaiders
             && base.TimeManager.Tick < _manifestStartTick.Value + Director.ManifestTicks(base.TimeManager.TickRate);
         /// <summary>Whether this peer is drawing it appear.</summary>
         public bool IsGlowing => _manifestGlow.gameObject.activeSelf;
+
+        /// <summary>
+        /// Server only: where the unit is as the Surface sees it. From inside an interior, that is the outer side of
+        /// the door it came in by: interiors lie far off the map.
+        /// </summary>
+        public Vector3 SurfacePosition =>
+            LayerMember.ServerLayerOf(this) != LayerMember.Surface && _wayBack.TryPeek(out Door back)
+                && back.Linked.LayerId == LayerMember.Surface
+                ? back.Linked.transform.position
+                : transform.position;
 
         public void SetRank(ChoirRank rank) => _rank = rank;
 
@@ -72,6 +85,9 @@ namespace LightRaiders
 
         /// <summary>Call before the unit is spawned, for it to appear in a glow that everyone can see.</summary>
         public void ServerManifest() => _manifests = true;
+
+        /// <summary>Call before the unit is spawned, for it to stay outside the Director's budget.</summary>
+        public void ServerMarkReinforcement() => IsReinforcement = true;
 
         /// <summary>One tick of what the unit does while it hunts nobody. A unit that a hunt led out of its route's Layer goes back the way it came.</summary>
         public void PatrolStep(NavMeshWalker walker)
@@ -161,6 +177,7 @@ namespace LightRaiders
             // Pooled instances are reused.
             _wayBack.Clear();
             _manifests = false;
+            IsReinforcement = false;
         }
 
         private void Update()
@@ -176,7 +193,8 @@ namespace LightRaiders
 
         private void OnDied()
         {
-            if (base.NetworkManager.TryGetComponent(out EscalationDirector director))
+            // A reinforcement's points were never spent, so there are none to hold back.
+            if (!IsReinforcement && base.NetworkManager.TryGetComponent(out EscalationDirector director))
                 director.ServerUnitDied(_rank);
             if (RemnantRules.Drops(_rank, _random))
                 DropRemnant();

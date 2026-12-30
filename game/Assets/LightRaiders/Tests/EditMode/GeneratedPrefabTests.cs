@@ -14,6 +14,7 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.PowerPrefab, 0, 100)]
         [TestCase(SessionAssetPaths.ChoristerPrefab, 0, 50)]
         [TestCase(SessionAssetPaths.DominionPrefab, 0, 600)]
+        [TestCase(SessionAssetPaths.HeraldPrefab, 0, 75)]
         [TestCase(SessionAssetPaths.ThronePrefab, 0, 3000)]
         public void Prefab_HasItsOwnMaximumShieldAndHealth(string path, int shield, int health)
         {
@@ -26,6 +27,7 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.PowerPrefab, ChoirRank.Power)]
         [TestCase(SessionAssetPaths.ChoristerPrefab, ChoirRank.Chorister)]
         [TestCase(SessionAssetPaths.DominionPrefab, ChoirRank.Dominion)]
+        [TestCase(SessionAssetPaths.HeraldPrefab, ChoirRank.Herald)]
         [TestCase(SessionAssetPaths.ThronePrefab, ChoirRank.Throne)]
         public void Unit_IsMarkedAsAChoirUnitOfItsRank(string path, ChoirRank rank)
         {
@@ -35,6 +37,7 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.PowerPrefab)]
         [TestCase(SessionAssetPaths.ChoristerPrefab)]
         [TestCase(SessionAssetPaths.DominionPrefab)]
+        [TestCase(SessionAssetPaths.HeraldPrefab)]
         [TestCase(SessionAssetPaths.ThronePrefab)]
         public void Unit_HasItsOwnHiddenManifestGlow_ThatNoShotCanHit(string path)
         {
@@ -51,6 +54,7 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.PowerPrefab)]
         [TestCase(SessionAssetPaths.ChoristerPrefab)]
         [TestCase(SessionAssetPaths.DominionPrefab)]
+        [TestCase(SessionAssetPaths.HeraldPrefab)]
         [TestCase(SessionAssetPaths.ThronePrefab)]
         public void Unit_DropsTheChoirRemnantPrefab_AndARaiderCanCarryIt(string path)
         {
@@ -71,7 +75,7 @@ namespace LightRaiders.Tests
             GameObject raider = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab);
             Assert.That(raider.GetComponent<CharacterController>().excludeLayers.value, Is.EqualTo(PhysicsLayers.ChoirMask));
 
-            foreach (string path in new[] { SessionAssetPaths.PowerPrefab, SessionAssetPaths.ChoristerPrefab, SessionAssetPaths.DominionPrefab, SessionAssetPaths.ThronePrefab })
+            foreach (string path in new[] { SessionAssetPaths.PowerPrefab, SessionAssetPaths.ChoristerPrefab, SessionAssetPaths.DominionPrefab, SessionAssetPaths.HeraldPrefab, SessionAssetPaths.ThronePrefab })
             {
                 Collider body = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentInChildren<Collider>();
                 Assert.That(body.gameObject.layer, Is.EqualTo(PhysicsLayers.Choir), path);

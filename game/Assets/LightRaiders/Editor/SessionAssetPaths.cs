@@ -19,6 +19,7 @@ namespace LightRaiders.Editor
         public const string PowerPrefab = PrefabsFolder + "/Power.prefab";
         public const string ChoristerPrefab = PrefabsFolder + "/Chorister.prefab";
         public const string DominionPrefab = PrefabsFolder + "/Dominion.prefab";
+        public const string HeraldPrefab = PrefabsFolder + "/Herald.prefab";
         public const string ThronePrefab = PrefabsFolder + "/Throne.prefab";
         public const string LootBagPrefab = PrefabsFolder + "/LootBag.prefab";
         public const string ChoirRemnantPrefab = PrefabsFolder + "/ChoirRemnant.prefab";
@@ -40,6 +41,8 @@ namespace LightRaiders.Editor
         public const string DominionWeakPointMaterial = MaterialsFolder + "/DominionWeakPoint.mat";
         public const string DominionBeamMaterial = MaterialsFolder + "/DominionBeam.mat";
         public const string DominionPlateSparkMaterial = MaterialsFolder + "/DominionPlateSpark.mat";
+        public const string HeraldMaterial = MaterialsFolder + "/Herald.mat";
+        public const string HeraldGlowMaterial = MaterialsFolder + "/HeraldGlow.mat";
         public const string ThroneMaterial = MaterialsFolder + "/Throne.mat";
         public const string ThroneRingMaterial = MaterialsFolder + "/ThroneRing.mat";
         public const string LootBagMaterial = MaterialsFolder + "/LootBag.mat";

@@ -100,11 +100,27 @@ namespace LightRaiders.Core
                 _withheld.Enqueue((tick + _replacementTicks, ChoirTuning.Cost(rank)));
         }
 
+        /// <summary>How many of the units a song or a wave brings fit under the cap.</summary>
+        public static int RoomFor(int wanted, int liveUnits) => Math.Max(0, Math.Min(wanted, ChoirTuning.UnitCap - liveUnits));
+
+        /// <summary>
+        /// Where reinforcements manifest: the Surface site nearest to a point, off every screen, or failing that far
+        /// enough from every Raider to be seen appearing.
+        /// </summary>
+        public bool TryPickReinforcementSite(float x, float z, IReadOnlyList<RaiderPosition> inPlay, out int site)
+        {
+            List<int> candidates = Unseen(Enumerable.Range(0, _sites.Count).Where(i => _sites[i].Kind == LayerKind.Surface).ToList(), inPlay);
+            float SqrDistance(int i) => (_sites[i].X - x) * (_sites[i].X - x) + (_sites[i].Z - z) * (_sites[i].Z - z);
+            site = candidates.Count == 0 ? -1 : candidates.OrderBy(SqrDistance).First();
+            return site >= 0;
+        }
+
         /// <param name="raiders">Raiders in play or waiting to respawn: the size of the budget.</param>
-        /// <param name="liveUnits">Every unit alive. They may already cost more than the budget.</param>
+        /// <param name="liveUnits">Every unit alive that spends the budget. They may already cost more than it.</param>
         /// <param name="inPlay">The Raiders in play. Nothing manifests while there are none.</param>
+        /// <param name="reinforcements">Units alive that a song or a wave brought: outside the budget, inside the cap.</param>
         public bool TryManifest(uint tick, float escalation, int raiders, IReadOnlyCollection<ChoirRank> liveUnits,
-            IReadOnlyList<RaiderPosition> inPlay, out Manifestation manifestation)
+            IReadOnlyList<RaiderPosition> inPlay, out Manifestation manifestation, int reinforcements = 0)
         {
             manifestation = default;
             while (_withheld.Count > 0 && _withheld.Peek().BackAtTick <= tick)
@@ -119,7 +135,7 @@ namespace LightRaiders.Core
                 return false;
 
             (ChoirRank rank, int count) = group.Value;
-            if (liveUnits.Count + count > ChoirTuning.UnitCap)
+            if (RoomFor(count, liveUnits.Count + reinforcements) < count)
                 return false;
             int spent = liveUnits.Sum(ChoirTuning.Cost) + _withheld.Sum(withheld => withheld.Points);
             if (!isThrone && spent + ChoirTuning.Cost(rank) * count > LiveBudget.Points(escalation, raiders))
@@ -154,9 +170,7 @@ namespace LightRaiders.Core
             site = -1;
             seeksRaiders = false;
             List<int> open = Enumerable.Range(0, _sites.Count).Where(i => IsOpen(_sites[i], rank, escalation, inPlay)).ToList();
-            List<int> candidates = open.Where(i => inPlay.All(raider => !IsOnScreen(_sites[i], raider))).ToList();
-            if (candidates.Count == 0)
-                candidates = open.Where(i => inPlay.All(raider => !IsTooClose(_sites[i], raider))).ToList();
+            List<int> candidates = Unseen(open, inPlay);
             if (candidates.Count == 0)
                 return false;
 
@@ -171,6 +185,13 @@ namespace LightRaiders.Core
 
             site = candidates[_random.Next(candidates.Count)];
             return true;
+        }
+
+        /// <summary>Those off every screen, or failing that those far enough from every Raider.</summary>
+        private List<int> Unseen(List<int> sites, IReadOnlyList<RaiderPosition> inPlay)
+        {
+            List<int> offScreen = sites.Where(i => inPlay.All(raider => !IsOnScreen(_sites[i], raider))).ToList();
+            return offScreen.Count > 0 ? offScreen : sites.Where(i => inPlay.All(raider => !IsTooClose(_sites[i], raider))).ToList();
         }
 
         /// <summary>

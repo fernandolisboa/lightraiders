@@ -9,12 +9,10 @@ namespace LightRaiders
 {
     /// <summary>
     /// The Choir's heavy (#61): slow and plated, it charges a beam that everyone can see coming and sweeps it after
-    /// its target. On the server it gathers what it perceives, <see cref="DominionBrain"/> decides, and it carries
-    /// the answer out (ADR-0005, ADR-0009). Its plates hold most of a shot back, and whoever fired is shown whether
-    /// they struck plate or a weak point.
+    /// its target. <see cref="DominionBrain"/> decides for it. Its plates hold most of a shot back, and whoever fired
+    /// is shown whether they struck plate or a weak point.
     /// </summary>
-    [RequireComponent(typeof(ChoirUnit))]
-    public sealed class Dominion : NetworkBehaviour, IDamageFilter
+    public sealed class Dominion : ChoirHunter, IDamageFilter
     {
         private const float MinGlowScale = 0.3f;
         private const float MaxGlowScale = 1.4f;
@@ -35,17 +33,12 @@ namespace LightRaiders
         private Transform _weakPointSpark;
 
         private readonly SyncVar<DominionState> _state = new();
-        private readonly SyncVar<uint> _stateStartTick = new();
 
-        private readonly List<PerceivedRaider> _raiders = new List<PerceivedRaider>();
         private readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
         private DominionBrain _brain;
-        private ChoirUnit _unit;
-        private NavMeshWalker _walker;
         private float _sparkEndTime;
 
         public DominionState State => _state.Value;
-        public uint StateStartTick => _stateStartTick.Value;
         /// <summary>Whether this peer is drawing the charge.</summary>
         public bool IsGlowing => _chargeGlow.gameObject.activeSelf;
         /// <summary>How long a beam this peer is drawing, 0 when none.</summary>
@@ -55,23 +48,16 @@ namespace LightRaiders
         /// <summary>Whether this peer is showing its own shot striking a weak point.</summary>
         public bool IsShowingWeakPointHit => _weakPointSpark.gameObject.activeSelf;
 
-        public override void OnStartServer()
+        protected override NavMeshWalker CreateWalker(float tickSeconds) => new NavMeshWalker(transform,
+            DominionTuning.SpeedMetersPerSecond * tickSeconds, DominionTuning.TurnDegreesPerSecond * tickSeconds);
+
+        protected override void Begin(int ticksPerSecond, ChoirGroup group)
         {
-            float tickSeconds = (float)base.TimeManager.TickDelta;
-            _unit = GetComponent<ChoirUnit>();
-            _brain = new DominionBrain(base.TimeManager.TickRate, _unit.Group);
-            _walker = new NavMeshWalker(transform, DominionTuning.SpeedMetersPerSecond * tickSeconds,
-                DominionTuning.TurnDegreesPerSecond * tickSeconds);
+            _brain = new DominionBrain(ticksPerSecond, group);
             PublishState();
-            base.TimeManager.OnTick += ServerTick;
         }
 
-        public override void OnStopServer()
-        {
-            _brain?.Leave();
-            if (base.TimeManager != null)
-                base.TimeManager.OnTick -= ServerTick;
-        }
+        protected override void End() => _brain?.Leave();
 
         int IDamageFilter.Filter(int amount, NetworkObject attacker, Vector3 from)
         {
@@ -134,37 +120,32 @@ namespace LightRaiders
         private float BeamLength()
             => ChoirSenses.CoverDistance(transform.position, transform.forward, DominionTuning.BeamLengthMeters);
 
-        private void ServerTick()
+        protected override void Act(uint tick, IReadOnlyList<PerceivedRaider> raiders)
         {
-            // A bolt can despawn this unit earlier in the same tick.
-            if (!IsServerInitialized || _unit.IsManifesting)
-                return;
-
-            ChoirSenses.PerceiveRaiders(_unit, _raiders);
             Vector3 facing = transform.forward;
-            DominionAction action = _brain.Next(base.TimeManager.Tick, facing.x, facing.z, _raiders);
+            DominionAction action = _brain.Next(tick, facing.x, facing.z, raiders);
             Vector3 toTarget = new Vector3(action.TargetX, 0f, action.TargetZ);
             switch (action.Kind)
             {
                 case DominionActionKind.Patrol:
-                    _unit.PatrolStep(_walker);
+                    Unit.PatrolStep(Walker);
                     break;
                 case DominionActionKind.Approach:
-                    _walker.StepToward(transform.position + toTarget);
+                    Walker.StepToward(transform.position + toTarget);
                     break;
                 case DominionActionKind.Turn:
                 case DominionActionKind.BeginCharge:
-                    _walker.Face(toTarget);
+                    Walker.Face(toTarget);
                     break;
                 case DominionActionKind.Pulse:
-                    _walker.Face(toTarget);
+                    Walker.Face(toTarget);
                     StrikeBeam();
                     break;
                 case DominionActionKind.Follow:
-                    _unit.Follow(_walker, transform.position + toTarget);
+                    Unit.Follow(Walker, transform.position + toTarget);
                     break;
                 case DominionActionKind.Retreat:
-                    _unit.Retreat(_walker, _brain.Refuges);
+                    Unit.Retreat(Walker, _brain.Refuges);
                     break;
             }
 
@@ -174,7 +155,7 @@ namespace LightRaiders
         private void PublishState()
         {
             _state.Value = _brain.State;
-            _stateStartTick.Value = _brain.StateStartTick;
+            PublishStateStart(_brain.StateStartTick);
         }
 
         /// <summary>Damages every Raider the beam reaches, not only the one it follows.</summary>

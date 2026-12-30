@@ -35,7 +35,7 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
-            AddDirector(server, new[] { PowerPrefabPath, ChoristerPrefabPath }, new Vector3(0f, 0f, 16f), OffScreen);
+            AddDirector(server, OffScreen, new[] { PowerPrefabPath, ChoristerPrefabPath }, new Vector3(0f, 0f, 16f), OffScreen);
 
             yield return _harness.WaitUntil(() => Units(server).Count > 0, "Nothing manifested.");
             List<ChoirUnit> first = Units(server);
@@ -102,7 +102,7 @@ namespace LightRaiders.Tests
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
             // Choristers alone: what a pack leaves of the budget never buys another.
-            AddDirector(server, new[] { ChoristerPrefabPath }, OffScreen);
+            AddDirector(server, OffScreen, new[] { ChoristerPrefabPath }, OffScreen);
             yield return _harness.WaitUntil(() => Units(server).Count > 0, "Nothing manifested.");
 
             foreach (ChoirUnit unit in Units(server))
@@ -157,7 +157,7 @@ namespace LightRaiders.Tests
             server.GetComponent<LayerService>().ServerMove(inside.Server, OtherLayer);
             RaidService raid = server.GetComponent<RaidService>();
             MakeWalkable(server);
-            AddDirector(server, new[] { ThronePrefabPath }, OffScreen);
+            AddDirector(server, OffScreen, new[] { ThronePrefabPath }, OffScreen);
 
             while (raid.Escalation < 70f)
                 yield return Jump(raid, outside.Client);
@@ -196,27 +196,5 @@ namespace LightRaiders.Tests
             client.ClientManager.Broadcast(new EscalationJumpBroadcast());
             yield return _harness.WaitUntil(() => raid.Escalation >= target, "The server never applied the debug jump.");
         }
-
-        private void AddDirector(NetworkManager server, string[] prefabPaths, params Vector3[] positions)
-        {
-            PatrolRoute route = CreateRoute(OffScreen, OffScreen + new Vector3(0f, 0f, 20f));
-            ManifestPoint[] points = positions.Select(position =>
-            {
-                GameObject point = new GameObject("TestManifestPoint");
-                _sceneObjects.Add(point);
-                point.transform.position = position;
-                point.AddComponent<LayerInfo>();
-                ManifestPoint manifestPoint = point.AddComponent<ManifestPoint>();
-                manifestPoint.Configure(route);
-                return manifestPoint;
-            }).ToArray();
-
-            EscalationDirector director = server.gameObject.AddComponent<EscalationDirector>();
-            director.Configure(prefabPaths.Select(LoadPrefab).ToArray(), points);
-            director.SetNetworkManager(server);
-        }
-
-        private static List<ChoirUnit> Units(NetworkManager server) =>
-            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
     }
 }

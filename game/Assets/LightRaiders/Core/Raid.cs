@@ -69,6 +69,9 @@ namespace LightRaiders.Core
             return new RaidTick(false, TakeUnlocked());
         }
 
+        /// <summary>A Herald finished a song. Does nothing while no raid is in progress.</summary>
+        public void FinishSong() => _escalation?.FinishSong();
+
         /// <summary>From the first Throne on, death is final. Does nothing while no raid is in progress.</summary>
         public void ThroneManifested() => DeathIsFinal = InProgress;
 

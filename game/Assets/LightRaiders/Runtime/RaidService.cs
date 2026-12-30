@@ -58,6 +58,9 @@ namespace LightRaiders
         /// <summary>Whether a Raider who dies now stays out of this raid.</summary>
         public bool DeathIsFinal => _raid.DeathIsFinal;
 
+        /// <summary>A Herald sang to the end (#60).</summary>
+        public void ServerFinishSong() => _raid.FinishSong();
+
         public void SetNetworkManager(NetworkManager networkManager)
         {
             _networkManager = networkManager;

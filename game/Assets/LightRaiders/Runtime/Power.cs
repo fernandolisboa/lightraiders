@@ -8,12 +8,9 @@ namespace LightRaiders
 {
     /// <summary>
     /// The Choir's line soldier (#54, #55): it patrols, hunts the Raiders its group notices, and casts one bolt at a
-    /// time after a wind-up everyone can see. On the server it gathers what it perceives, <see cref="PowerBrain"/>
-    /// decides, and it carries the answer out (ADR-0005, ADR-0009). Clients see the replicated transform, and draw
-    /// the wind-up from the replicated state and the tick it began.
+    /// time after a wind-up everyone can see. <see cref="PowerBrain"/> decides for it.
     /// </summary>
-    [RequireComponent(typeof(ChoirUnit))]
-    public sealed class Power : NetworkBehaviour
+    public sealed class Power : ChoirHunter
     {
         /* Bolts start at the back of the Power's own body, which they pass through. Raiders can stand inside
          * it, and a sweep that began in front of them, or within their collider, would miss. */
@@ -27,33 +24,23 @@ namespace LightRaiders
         private Transform _windUpGlow;
 
         private readonly SyncVar<PowerState> _state = new();
-        private readonly SyncVar<uint> _stateStartTick = new();
 
-        private readonly List<PerceivedRaider> _raiders = new List<PerceivedRaider>();
         private PowerBrain _brain;
-        private ChoirUnit _unit;
-        private NavMeshWalker _walker;
 
         public PowerState State => _state.Value;
-        public uint StateStartTick => _stateStartTick.Value;
         /// <summary>Whether this peer is drawing the wind-up.</summary>
         public bool IsGlowing => _windUpGlow.gameObject.activeSelf;
 
-        public override void OnStartServer()
+        protected override NavMeshWalker CreateWalker(float tickSeconds) =>
+            new NavMeshWalker(transform, PowerTuning.SpeedMetersPerSecond * tickSeconds);
+
+        protected override void Begin(int ticksPerSecond, ChoirGroup group)
         {
-            _unit = GetComponent<ChoirUnit>();
-            _brain = new PowerBrain(base.TimeManager.TickRate, _unit.Group);
-            _walker = new NavMeshWalker(transform, PowerTuning.SpeedMetersPerSecond * (float)base.TimeManager.TickDelta);
+            _brain = new PowerBrain(ticksPerSecond, group);
             PublishState();
-            base.TimeManager.OnTick += ServerTick;
         }
 
-        public override void OnStopServer()
-        {
-            _brain?.Leave();
-            if (base.TimeManager != null)
-                base.TimeManager.OnTick -= ServerTick;
-        }
+        protected override void End() => _brain?.Leave();
 
         private void Update()
         {
@@ -62,31 +49,26 @@ namespace LightRaiders
             WindUpGlow.Draw(_windUpGlow, windingUp, windingUp ? base.TimeManager.Tick : 0, StateStartTick, windUpTicks, MinGlowScale, MaxGlowScale);
         }
 
-        private void ServerTick()
+        protected override void Act(uint tick, IReadOnlyList<PerceivedRaider> raiders)
         {
-            // A bolt can despawn this unit earlier in the same tick.
-            if (!IsServerInitialized || _unit.IsManifesting)
-                return;
-
-            ChoirSenses.PerceiveRaiders(_unit, _raiders);
-            PowerAction action = _brain.Next(base.TimeManager.Tick, _raiders);
+            PowerAction action = _brain.Next(tick, raiders);
             switch (action.Kind)
             {
                 case PowerActionKind.Patrol:
-                    _unit.PatrolStep(_walker);
+                    Unit.PatrolStep(Walker);
                     break;
                 case PowerActionKind.Approach:
-                    _walker.StepToward(transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    Walker.StepToward(transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
                 case PowerActionKind.Follow:
-                    _unit.Follow(_walker, transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    Unit.Follow(Walker, transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
                 case PowerActionKind.Retreat:
-                    _unit.Retreat(_walker, _brain.Refuges);
+                    Unit.Retreat(Walker, _brain.Refuges);
                     break;
                 case PowerActionKind.BeginWindUp:
                     // A Raider at the exact center gives no direction; any facing hits them.
-                    _walker.Face(new Vector3(action.TargetX, 0f, action.TargetZ));
+                    Walker.Face(new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
                 case PowerActionKind.CastBolt:
                     CastBolt();
@@ -99,7 +81,7 @@ namespace LightRaiders
         private void PublishState()
         {
             _state.Value = _brain.State;
-            _stateStartTick.Value = _brain.StateStartTick;
+            PublishStateStart(_brain.StateStartTick);
         }
 
         private void CastBolt()
