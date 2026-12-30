@@ -45,7 +45,7 @@ generated content in memory and need no network session:
 ```
 
 The hardcoded editor path version (`6000.3.29f1`) must match
-`game/ProjectSettings/ProjectVersion.txt`; update both commands above, and
+`game/ProjectSettings/ProjectVersion.txt`; update the three commands above, and
 `unityVersion` in `build/windows-target.json`, when the editor is upgraded.
 
 ## Exit codes

@@ -27,7 +27,9 @@ jobs:
           persist-credentials: false
       - name: Test the build scripts
         run: node --test build/*.test.mjs
+      # A pull request from a fork gets no secrets.
       - name: Check access
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
           UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}

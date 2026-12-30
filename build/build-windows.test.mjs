@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { findZip, firstError, playerProblem, run, zipEntries } from './build-windows.mjs';
+import { findZip, firstError, inspectPlayer, run, zipEntries } from './build-windows.mjs';
 import { redact } from './report.mjs';
 import { createApi, readTarget } from './unity-api.mjs';
 
@@ -168,7 +168,7 @@ test('a wrong zip fails the run and is not returned', async () => {
   const { zip: saved, level, report } = await start({ 'GET artifacts': ok([{ files: [{ filename: 'a.zip', href: link }] }]) }, { download: async () => wrong });
   assert.equal(saved, null);
   assert.equal(level, 'error');
-  assert.match(report, /IL2CPP, not Mono/);
+  assert.match(report, /IL2CPP, not Mono\. It starts with: LightRaiders\.exe, UnityPlayer\.dll/);
 });
 
 test('a build without a reported commit is published and the summary says so', async () => {
@@ -233,20 +233,30 @@ test('the primary zip is found among the artifacts or in the download link of th
   assert.equal(findZip({}, [symbols, { primary: true, files: [{ filename: 'x.zip', href: 'c' }] }]).href, 'c');
   assert.equal(findZip({}, [symbols]).href, 'a');
   assert.equal(findZip({ links: { download_primary: { href: 'd' } } }, null).href, 'd');
+  assert.equal(findZip({ links: { download_primary: { href: 'd' } } }, [symbols]).href, 'd');
   assert.equal(findZip({}, []), null);
 });
 
-test('the zip must hold a Mono player with the game code', () => {
-  const problem = (names) => playerProblem(zipOf(names), 'LightRaiders');
+test('the zip must hold a Mono player with the game code, whatever Unity calls it', () => {
+  const inspect = (names) => inspectPlayer(zipOf(names));
   const without = (name) => PLAYER.filter((entry) => !entry.endsWith(name));
-  assert.equal(problem(PLAYER), null);
-  assert.equal(problem(PLAYER.map((name) => `build/${name}`)), null);
-  assert.equal(problem(PLAYER.map((name) => name.replaceAll('/', '\\'))), null);
-  assert.match(problem(without('LightRaiders.exe')), /no LightRaiders\.exe/);
-  assert.match(problem(without('UnityPlayer.dll')), /UnityPlayer\.dll/);
-  assert.match(problem(without('LightRaiders.Runtime.dll')), /no game code/);
-  assert.match(problem([...PLAYER, 'GameAssembly.dll']), /IL2CPP/);
-  assert.throws(() => zipEntries(Buffer.from('<html>')), /not a zip/);
+  assert.deepEqual(inspect(['UnityCrashHandler64.exe', ...PLAYER]), { executable: 'LightRaiders.exe' });
+  assert.deepEqual(inspect(PLAYER.map((name) => `build/${name}`)), { executable: 'build/LightRaiders.exe' });
+  assert.deepEqual(inspect(PLAYER.map((name) => name.replace('LightRaiders', 'Light Raiders').replaceAll('/', '\\'))), { executable: 'Light Raiders.exe' });
+  assert.match(inspect(without('UnityPlayer.dll')).problem, /UnityPlayer\.dll/);
+  assert.match(inspect(without('LightRaiders.exe')).problem, /no \.exe with the game code/);
+  assert.match(inspect(without('LightRaiders.Runtime.dll')).problem, /no \.exe with the game code/);
+  assert.match(inspect([...PLAYER, 'GameAssembly.dll']).problem, /IL2CPP/);
+});
+
+test('a download that is not a zip is read again without building again', async () => {
+  let downloads = 0;
+  const download = async () => (++downloads === 1 ? Buffer.from('<html>busy</html>') : zip);
+  const listing = ok([{ key: 'primary', files: [{ filename: 'LightRaiders.zip', href: link }] }]);
+  const { zip: saved, report, count } = await start({ 'GET artifacts': listing }, { download });
+  assert.deepEqual(saved, zip);
+  assert.match(report, /executable: LightRaiders\.exe/);
+  assert.equal(count('POST', 'builds'), 1);
 });
 
 test('the log is read as text', async () => {

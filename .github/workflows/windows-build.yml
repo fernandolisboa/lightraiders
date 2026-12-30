@@ -52,7 +52,8 @@ jobs:
           SHORT: ${{ steps.build.outputs.short }}
           NOTES: >-
             Commit ${{ github.sha }}. Extract the whole zip and open LightRaiders.exe. The game is not
-            signed, so Windows may warn: choose "More info", then "Run anyway". Alt+F4 closes the game.
+            signed, so Windows may warn: choose "More info", then "Run anyway". If Windows asks about
+            network access, you can refuse: the game only connects to itself. Alt+F4 closes the game.
         # Tried again: a failure here would lose a build that already spent its minutes.
         run: |
           for attempt in 1 2 3; do
@@ -65,4 +66,7 @@ jobs:
         if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/windows-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" || true
+        # A Release can exist even though the step that created it reported an error.
+        run: |
+          tag="windows-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" || gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" || true

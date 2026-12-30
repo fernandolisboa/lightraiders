@@ -34,7 +34,8 @@ export function firstError(log) {
   };
 }
 
-// The player's zip among the files of the answers: the primary artifact, or else any zip.
+// The player's zip among the files of the answers: the primary artifact, the link the service
+// calls primary, or else any zip.
 export function findZip(...answers) {
   const found = [];
   const walk = (node, primary) => {
@@ -44,8 +45,8 @@ export function findZip(...answers) {
     Object.values(node).forEach((child) => walk(child, inside));
   };
   walk(answers, false);
-  if (found.length) return (found.find((file) => file.primary) ?? found[0]).node;
-  return answers.map((answer) => answer?.links?.download_primary).find((link) => link?.href) ?? null;
+  const link = answers.map((answer) => answer?.links?.download_primary).find((candidate) => candidate?.href);
+  return found.find((file) => file.primary)?.node ?? link ?? found[0]?.node ?? null;
 }
 
 // The names in a zip file, read from its central directory.
@@ -62,16 +63,17 @@ export function zipEntries(bytes) {
   return names;
 }
 
-// A Windows player with the game's code, built with Mono.
-export function playerProblem(bytes, executable) {
+// The playable game in the zip: its .exe beside UnityPlayer.dll, with the game's code, built with
+// Mono. Found by structure, because Unity decides the folder and may decide the name.
+export function inspectPlayer(bytes) {
   const names = zipEntries(bytes).map((name) => name.replaceAll('\\', '/'));
-  const exe = names.find((name) => name.split('/').at(-1) === `${executable}.exe`);
-  if (!exe) return `the zip has no ${executable}.exe`;
-  const root = exe.slice(0, -`${executable}.exe`.length);
-  if (!names.includes(`${root}UnityPlayer.dll`)) return 'the zip has no UnityPlayer.dll beside the game';
-  if (names.includes(`${root}GameAssembly.dll`)) return 'the game was built with IL2CPP, not Mono';
-  if (!names.includes(`${root}${executable}_Data/Managed/LightRaiders.Runtime.dll`)) return "the zip has no game code (LightRaiders.Runtime.dll)";
-  return null;
+  const engine = names.find((name) => /(^|\/)UnityPlayer\.dll$/.test(name));
+  if (!engine) return { problem: 'the zip has no Windows player (UnityPlayer.dll)' };
+  const root = engine.slice(0, -'UnityPlayer.dll'.length);
+  if (names.includes(`${root}GameAssembly.dll`)) return { problem: 'the game was built with IL2CPP, not Mono' };
+  const executable = names.find((name) => name.endsWith('.exe') && names.includes(`${name.slice(0, -'.exe'.length)}_Data/Managed/LightRaiders.Runtime.dll`));
+  if (!executable) return { problem: 'the zip has no .exe with the game code (LightRaiders.Runtime.dll)' };
+  return { executable };
 }
 
 // Signed links open the file without a key, so no message may carry one, whatever its field is called.
@@ -128,8 +130,9 @@ export async function buildWindows({ env, api, target, commit, download, sleep, 
 
   const zip = await fetchZip({ api, path, build, download, sleep });
   lines.push(`zip size: ${(zip.length / 1024 / 1024).toFixed(1)} MB`);
-  const problem = playerProblem(zip, target.settings.executablename);
-  if (problem) throw new Failure(problem);
+  const { problem, executable } = inspectPlayer(zip);
+  if (problem) throw new Failure(`${problem}. It starts with: ${cut(zipEntries(zip).join(', '))}`);
+  lines.push(`executable: ${cut(executable)}`);
   return zip;
 }
 
@@ -171,6 +174,8 @@ function verified(zip, { size, md5sum }) {
     const digest = createHash('md5').update(zip).digest();
     if (md5sum.toLowerCase() !== digest.toString('hex') && md5sum !== digest.toString('base64')) throw new Failure('the download is corrupted (MD5 differs)');
   }
+  // An error page or a cut file also arrives as a success; this throws on both.
+  zipEntries(zip);
   return zip;
 }
 
