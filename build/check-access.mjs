@@ -162,7 +162,7 @@ async function checkService({ env, api, repositoryUrl, target, write }, items) {
   if (failed()) return 'fix the items above first';
 
   if (target.settings.autoBuild !== false) {
-    items.push(fail('build target', 'the target file turns automatic builds on', 'Set "autoBuild": false in build/windows-target.json: only the button starts a build.'));
+    items.push(fail('build target', 'the target file turns automatic builds on', 'Set "autoBuild": false in its build/*-target.json: only the button starts a build.'));
     return;
   }
   const targets = `/v2${scope}/buildtargets`;
@@ -218,7 +218,7 @@ async function main() {
     env,
     api: createApi({ keyId: env.UNITY_SERVICE_ACCOUNT_ID, secret: env.UNITY_SERVICE_ACCOUNT_SECRET }),
     repositoryUrl: `git@github.com:${env.GITHUB_REPOSITORY}.git`,
-    target: readTarget(),
+    target: readTarget(process.argv[2]),
     // A pull request is not reviewed yet, so its run must not change the live target.
     write: env.GITHUB_EVENT_NAME === 'workflow_dispatch',
   });

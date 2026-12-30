@@ -35,4 +35,4 @@ jobs:
           UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
           UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
           UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
-        run: node build/check-access.mjs
+        run: node build/check-access.mjs windows

@@ -27,7 +27,7 @@ jobs:
           UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
           UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
           UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
-        run: node build/check-access.mjs
+        run: node build/check-access.mjs windows
       # GitHub refuses a later tag on a commit that changed a workflow and is no longer the head of
       # its branch, and main can move during a long build. So the tag exists before the build.
       - name: Tag the commit for the Release

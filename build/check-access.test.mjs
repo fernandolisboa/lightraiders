@@ -11,7 +11,7 @@ const env = {
   UNITY_PROJECT_ID: '0f8fad5b-d9cb-469f-a165-70867728950e',
 };
 const repositoryUrl = 'git@github.com:owner/repo.git';
-const target = readTarget();
+const target = readTarget('windows');
 
 const ok = (data) => ({ ok: true, status: 200, data, message: null });
 const refused = (status) => ({ ok: false, status, data: null, message: `${status} refused` });

@@ -6,7 +6,8 @@ const HOST = 'https://build-automation.services.api.unity.com';
 export const ACCOUNTS_PAGE = 'https://cloud.unity.com (Administration > Service accounts)';
 
 export const scopeOf = (env) => `/orgs/${env.UNITY_ORG_ID.trim()}/projects/${env.UNITY_PROJECT_ID.trim()}`;
-export const readTarget = () => JSON.parse(readFileSync(new URL('./windows-target.json', import.meta.url), 'utf8'));
+// `name` is that of a <name>-target.json file: windows or tests.
+export const readTarget = (name) => JSON.parse(readFileSync(new URL(`./${name}-target.json`, import.meta.url), 'utf8'));
 
 export function refusalFix(action, answer) {
   if (answer.status === 401) {
