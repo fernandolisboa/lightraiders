@@ -130,20 +130,23 @@ namespace LightRaiders
         private void ClearChoir()
         {
             // Collected first: despawning changes the spawned collection.
-            foreach (NetworkObject unit in LiveUnits())
+            foreach (NetworkObject unit in Spawned<ChoirUnit>())
                 _networkManager.ServerManager.Despawn(unit);
+            // What the last raid left on the ground goes with it.
+            foreach (NetworkObject remnant in Spawned<ChoirRemnant>())
+                _networkManager.ServerManager.Despawn(remnant);
         }
 
-        private List<NetworkObject> LiveUnits()
+        private List<NetworkObject> Spawned<T>()
         {
-            var units = new List<NetworkObject>();
+            var found = new List<NetworkObject>();
             foreach (NetworkObject nob in _networkManager.ServerManager.Objects.Spawned.Values)
             {
-                if (nob != null && nob.GetComponent<ChoirUnit>() != null)
-                    units.Add(nob);
+                if (nob != null && nob.GetComponent<T>() != null)
+                    found.Add(nob);
             }
 
-            return units;
+            return found;
         }
 
         private void BroadcastDebug()
@@ -156,7 +159,7 @@ namespace LightRaiders
             {
                 Escalation = _raid.Escalation,
                 Budget = _raid.Budget,
-                LiveUnits = LiveUnits().Count,
+                LiveUnits = Spawned<ChoirUnit>().Count,
             });
         }
     }

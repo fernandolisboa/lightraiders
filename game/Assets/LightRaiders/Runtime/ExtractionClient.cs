@@ -26,6 +26,8 @@ namespace LightRaiders
 
         public bool IsExtracted { get; private set; }
         public ExtractionRoute LastRoute { get; private set; }
+        /// <summary>Choir Remnants the last extraction carried out.</summary>
+        public int LastRemnants { get; private set; }
 
         public void SetNetworkManager(NetworkManager networkManager)
         {
@@ -55,6 +57,7 @@ namespace LightRaiders
         {
             IsExtracted = true;
             LastRoute = message.Route;
+            LastRemnants = message.Remnants;
             _rejoinRequested = false;
         }
 
@@ -119,7 +122,8 @@ namespace LightRaiders
             float cy = Screen.height * 0.5f;
             GUI.Label(new Rect(0f, cy - 60f, Screen.width, 60f), "EXTRACTED", title);
             GUI.Label(new Rect(0f, cy + 4f, Screen.width, 26f), "via " + (LastRoute == ExtractionRoute.Hatch ? "Hatch" : "Exfil"), hint);
-            GUI.Label(new Rect(0f, cy + 34f, Screen.width, 26f), _rejoinRequested ? "Rejoining..." : "F8: rejoin (debug)", hint);
+            GUI.Label(new Rect(0f, cy + 34f, Screen.width, 26f), "Choir Remnants: " + LastRemnants, hint);
+            GUI.Label(new Rect(0f, cy + 64f, Screen.width, 26f), _rejoinRequested ? "Rejoining..." : "F8: rejoin (debug)", hint);
         }
     }
 }
