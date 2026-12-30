@@ -10,8 +10,9 @@ namespace LightRaiders
     {
         /// <param name="seeksRaiders">Whether it heads for the nearest Raider rather than along the route.</param>
         /// <param name="manifests">Whether it glows for a moment before it can act.</param>
+        /// <param name="isReinforcement">Whether it stays outside the Director's budget.</param>
         public static void SpawnGroup(NetworkManager networkManager, NetworkObject prefab, int count, Vector3 position,
-            int layer, PatrolRoute route, bool seeksRaiders = false, bool manifests = false)
+            int layer, PatrolRoute route, bool seeksRaiders = false, bool manifests = false, bool isReinforcement = false)
         {
             ChoirGroup group = new ChoirGroup();
             Patrol patrol = Patrol.From(route, position);
@@ -25,6 +26,8 @@ namespace LightRaiders
                 unit.ServerAssign(group, patrol, offset, seeksRaiders);
                 if (manifests)
                     unit.ServerManifest();
+                if (isReinforcement)
+                    unit.ServerMarkReinforcement();
                 LayerMember.StampBeforeSpawn(nob, layer);
                 networkManager.ServerManager.Spawn(nob);
             }

@@ -357,5 +357,58 @@ namespace LightRaiders.Tests
                 }
             }
         }
+
+        [TestCase(39, true)]
+        [TestCase(42, false)]
+        public void Reinforcements_CountTowardTheCap(int reinforcements, bool manifests)
+        {
+            bool manifested = NewDirector(1, new[] { ChoirRank.Chorister }, FarAway)
+                .TryManifest(0, 100f, 3, NoUnits, AtTheOrigin, out _, reinforcements);
+
+            Assert.That(manifested, Is.EqualTo(manifests));
+        }
+
+        [Test]
+        public void Reinforcements_DoNotSpendTheBudget()
+        {
+            bool manifested = NewDirector(1, new[] { ChoirRank.Power }, FarAway)
+                .TryManifest(0, 0f, 1, NoUnits, AtTheOrigin, out _, reinforcements: 20);
+
+            Assert.That(manifested);
+        }
+
+        [TestCase(6, 0, 6)]
+        [TestCase(6, 40, 5)]
+        [TestCase(6, 45, 0)]
+        [TestCase(1, 50, 0)]
+        public void Reinforcements_RespectTheCapOf45(int wanted, int alive, int fit)
+        {
+            Assert.That(Director.RoomFor(wanted, alive), Is.EqualTo(fit));
+        }
+
+        [Test]
+        public void Reinforcements_ManifestAtTheNearestOffScreenSurfaceSite()
+        {
+            var sites = new[]
+            {
+                Site(100f, 0f),
+                Site(1f, 0f), // on screen
+                new ManifestSite(Undercroft, LayerKind.Undercroft, 40f, 0f),
+                Site(40f, 0f),
+            };
+
+            bool found = NewDirector(1, AllRanks, sites).TryPickReinforcementSite(0f, 0f, AtTheOrigin, out int site);
+
+            Assert.That(found);
+            Assert.That(site, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Reinforcements_NeverManifestOnTopOfARaider()
+        {
+            bool found = NewDirector(1, AllRanks, Site(1f, 0f)).TryPickReinforcementSite(0f, 0f, AtTheOrigin, out _);
+
+            Assert.That(found, Is.False);
+        }
     }
 }
