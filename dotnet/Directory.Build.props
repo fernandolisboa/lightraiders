@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- What Unity compiles. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
