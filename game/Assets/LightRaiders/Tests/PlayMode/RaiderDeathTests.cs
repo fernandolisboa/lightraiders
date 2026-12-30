@@ -13,7 +13,7 @@ namespace LightRaiders.Tests
 {
     /// <summary>
     /// PlayMode tests for Raider death (issue #18): a Raider driven to zero Health
-    /// by real hostile-emitter fire is removed from play, drops a loot bag at the
+    /// by real Power bolts is removed from play, drops a loot bag at the
     /// death position, and respawns after a delay at a spawn point with full
     /// Shield/Health - owned by the SAME connection, so its input and the owner's
     /// camera reattach. Every assertion is on network-visible state across the
@@ -24,7 +24,7 @@ namespace LightRaiders.Tests
     {
         /* Duplicated from SessionAssetPaths (same rule as NetworkSessionHarness):
          * this assembly cannot reference the editor-only LightRaiders.Editor asmdef. */
-        private const string HostileEmitterPrefabPath = "Assets/LightRaiders/Prefabs/HostileEmitter.prefab";
+        private const string PowerPrefabPath = "Assets/LightRaiders/Prefabs/Power.prefab";
         private const string LootBagPrefabPath = "Assets/LightRaiders/Prefabs/LootBag.prefab";
 
         private NetworkSessionHarness _harness;
@@ -62,7 +62,7 @@ namespace LightRaiders.Tests
         [UnityTest]
         public IEnumerator RaiderDeath_DropsBag_Respawns_PreservingOwnershipInputAndCamera()
         {
-            // The Raider spawns (and respawns) at (5,1,0); three emitters cluster around it to kill it quickly.
+            // The Raider spawns (and respawns) at (5,1,0); three Powers cluster around it to kill it quickly.
             Transform[] spawns = MakeSpawns(new Vector3(5f, 1f, 0f));
             NetworkManager server = _harness.CreateNetworkManager(withSpawner: true, spawns: spawns);
             server.ServerManager.StartConnection();
@@ -90,21 +90,21 @@ namespace LightRaiders.Tests
             Vector3 deathPosition = serverRaider.transform.position;
 
             // Baselines (anti-vacuity).
-            Assert.That(serverRaider.GetComponent<Health>().CurrentHealth, Is.EqualTo(Health.MaxHealth), "Raider did not start at full Health.");
+            Assert.That(serverRaider.GetComponent<Health>().CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth), "Raider did not start at full Health.");
             Assert.That(NetworkSessionHarness.CountLootBags(server.ServerManager.Objects.Spawned), Is.EqualTo(0), "A loot bag existed before any death.");
 
-            // Three emitters within 15 m; they fire on cadence and drive the Raider to zero Health.
-            List<NetworkObject> emitters = new List<NetworkObject>
+            // Three Powers on the Raider's screen; their bolts drive the Raider to zero Health.
+            List<NetworkObject> powers = new List<NetworkObject>
             {
-                SpawnEmitterAt(server, new Vector3(5f, 0f, 4f)),
-                SpawnEmitterAt(server, new Vector3(5f, 0f, -4f)),
-                SpawnEmitterAt(server, new Vector3(9f, 0f, 0f))
+                SpawnPowerAt(server, new Vector3(5f, 0f, 4f)),
+                SpawnPowerAt(server, new Vector3(5f, 0f, -4f)),
+                SpawnPowerAt(server, new Vector3(9f, 0f, 0f))
             };
 
             // Removed from play on the server AND the observer view.
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.CountRaiders(server.ServerManager.Objects.Spawned) == 0,
-                "Emitter fire never removed the Raider on the server.",
+                "The Powers never removed the Raider on the server.",
                 25f);
             uint deathObservedTick = server.TimeManager.Tick;
             yield return _harness.WaitUntil(
@@ -113,10 +113,10 @@ namespace LightRaiders.Tests
                 15f);
 
             // Silence the threat so the respawn at the same spawn point is not instantly re-killed.
-            foreach (NetworkObject emitter in emitters)
+            foreach (NetworkObject power in powers)
             {
-                if (emitter != null && emitter.IsSpawned)
-                    server.ServerManager.Despawn(emitter);
+                if (power != null && power.IsSpawned)
+                    server.ServerManager.Despawn(power);
             }
 
             // A loot bag dropped at the death position, on the server and the observer.
@@ -158,8 +158,8 @@ namespace LightRaiders.Tests
                 Is.LessThan(1f),
                 "The Raider did not respawn at the spawn point.");
             Health respawnedHealth = respawnedServer.GetComponent<Health>();
-            Assert.That(respawnedHealth.Shield, Is.EqualTo(Health.MaxShield), "Respawned Raider did not have full Shield.");
-            Assert.That(respawnedHealth.CurrentHealth, Is.EqualTo(Health.MaxHealth), "Respawned Raider did not have full Health.");
+            Assert.That(respawnedHealth.Shield, Is.EqualTo(Health.DefaultMaxShield), "Respawned Raider did not have full Shield.");
+            Assert.That(respawnedHealth.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth), "Respawned Raider did not have full Health.");
 
             // Ownership survives: the SAME client owns the fresh Raider.
             yield return _harness.WaitUntil(
@@ -177,7 +177,7 @@ namespace LightRaiders.Tests
             // Full replicated Shield/Health on the observer's (owner's) view too, not just the server.
             Health clientHealth = respawnedOwned.GetComponent<Health>();
             yield return _harness.WaitUntil(
-                () => clientHealth.Shield == Health.MaxShield && clientHealth.CurrentHealth == Health.MaxHealth,
+                () => clientHealth.Shield == Health.DefaultMaxShield && clientHealth.CurrentHealth == Health.DefaultMaxHealth,
                 "The client view never showed the respawned Raider at full Shield/Health.",
                 15f);
 
@@ -274,9 +274,9 @@ namespace LightRaiders.Tests
             return rig;
         }
 
-        private NetworkObject SpawnEmitterAt(NetworkManager server, Vector3 position)
+        private NetworkObject SpawnPowerAt(NetworkManager server, Vector3 position)
         {
-            NetworkObject prefab = LoadPrefab(HostileEmitterPrefabPath, "HostileEmitter");
+            NetworkObject prefab = LoadPrefab(PowerPrefabPath, "Power");
             NetworkObject nob = server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
             server.ServerManager.Spawn(nob);
             return nob;

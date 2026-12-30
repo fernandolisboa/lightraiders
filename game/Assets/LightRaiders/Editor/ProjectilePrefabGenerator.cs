@@ -52,10 +52,9 @@ namespace LightRaiders.Editor
             RefreshDefaultPrefabsMenu.RebuildDefaultPrefabs();
         }
 
-        /* The Raider no longer carries a NetworkTransform (client-side
-         * prediction drives it, ADR-0007), so this is the only NetworkTransform
-         * setup left; keep it fail-fast on renamed serialized fields. */
-        private static void AddNetworkTransform(GameObject root)
+        /* Shared by every server-moved prefab. The Raider has none: client-side
+         * prediction drives it (ADR-0007). */
+        internal static void AddNetworkTransform(GameObject root)
         {
             NetworkTransform networkTransform = root.AddComponent<NetworkTransform>();
             SerializedObject so = new SerializedObject(networkTransform);

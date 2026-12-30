@@ -2,6 +2,7 @@
     "name": "LightRaiders.Editor",
     "rootNamespace": "LightRaiders.Editor",
     "references": [
+        "LightRaiders.Core",
         "LightRaiders.Runtime",
         "FishNet.Runtime",
         "Unity.InputSystem",

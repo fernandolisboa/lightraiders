@@ -93,13 +93,13 @@ namespace LightRaiders.Tests
                 15f);
 
             // Deplete the whole Shield and part of the Health on the server.
-            const int damage = Health.MaxShield + 20;
+            const int damage = Health.DefaultMaxShield + 20;
             serverHealth.ApplyDamageOnServer(damage);
             Assert.That(serverHealth.Shield, Is.EqualTo(0), "Precondition: server Shield should be gone.");
-            Assert.That(serverHealth.CurrentHealth, Is.EqualTo(Health.MaxHealth - 20), "Precondition: server Health should have dropped by the overflow.");
+            Assert.That(serverHealth.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth - 20), "Precondition: server Health should have dropped by the overflow.");
 
             // The client-view bar drops to the replicated combined fraction.
-            float expected = (float)(0 + (Health.MaxHealth - 20)) / (Health.MaxShield + Health.MaxHealth);
+            float expected = (float)(0 + (Health.DefaultMaxHealth - 20)) / (Health.DefaultMaxShield + Health.DefaultMaxHealth);
             yield return _harness.WaitUntil(
                 () => bars.TryGetFill(objectId, out float f) && Mathf.Abs(f - expected) < 0.01f,
                 "World bar never reflected the target's depleted replicated Health.",
@@ -144,7 +144,7 @@ namespace LightRaiders.Tests
 
             // Kill the target on the server; the spawner despawns it.
             NetworkObject serverTarget = NetworkSessionHarness.FindDamageable(server.ServerManager.Objects.Spawned);
-            serverTarget.GetComponent<Health>().ApplyDamageOnServer(Health.MaxShield + Health.MaxHealth);
+            serverTarget.GetComponent<Health>().ApplyDamageOnServer(Health.DefaultMaxShield + Health.DefaultMaxHealth);
 
             // The bar drops with the object - no orphan floats over the despawned target.
             yield return _harness.WaitUntil(
@@ -215,12 +215,12 @@ namespace LightRaiders.Tests
             /* Live binding: damage the owned Raider on the SERVER (authoritative), and
              * the client-local bars must follow the replicated drop - Shield empties,
              * then Health falls by the overflow. This is AC #1 (the own bars reflect
-             * the replicated Shield/Health), the way taking emitter fire will read. */
+             * the replicated Shield/Health), the way taking Choir fire will read. */
             NetworkObject serverRaider = NetworkSessionHarness.FindOnView(server.ServerManager.Objects.Spawned, ownedRaider.ObjectId);
             Assert.IsNotNull(serverRaider, "Server view has no instance of the owned Raider.");
-            serverRaider.GetComponent<Health>().ApplyDamageOnServer(Health.MaxShield + 20);
+            serverRaider.GetComponent<Health>().ApplyDamageOnServer(Health.DefaultMaxShield + 20);
 
-            float expectedHealthFill = (float)(Health.MaxHealth - 20) / Health.MaxHealth;
+            float expectedHealthFill = (float)(Health.DefaultMaxHealth - 20) / Health.DefaultMaxHealth;
             yield return _harness.WaitUntil(
                 () => hud.ShieldFill < 0.01f && Mathf.Abs(hud.HealthFill - expectedHealthFill) < 0.01f,
                 "HUD screen bars never reflected the owned Raider's replicated damage.",

@@ -2,6 +2,7 @@
     "name": "LightRaiders.Tests.PlayMode",
     "rootNamespace": "LightRaiders.Tests",
     "references": [
+        "LightRaiders.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "LightRaiders.Runtime",

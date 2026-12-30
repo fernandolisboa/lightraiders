@@ -2,6 +2,7 @@
     "name": "LightRaiders.Runtime",
     "rootNamespace": "LightRaiders",
     "references": [
+        "LightRaiders.Core",
         "FishNet.Runtime",
         "GameKit.Dependencies",
         "Unity.InputSystem",

@@ -77,12 +77,12 @@ namespace LightRaiders.Tests
             Health serverHealth = serverTarget.GetComponent<Health>();
 
             // Baseline: full bars on the server.
-            Assert.That(serverHealth.Shield, Is.EqualTo(Health.MaxShield), "Target did not start at full Shield.");
-            Assert.That(serverHealth.CurrentHealth, Is.EqualTo(Health.MaxHealth), "Target did not start at full Health.");
+            Assert.That(serverHealth.Shield, Is.EqualTo(Health.DefaultMaxShield), "Target did not start at full Shield.");
+            Assert.That(serverHealth.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth), "Target did not start at full Health.");
 
             // Observer sees the target at full bars (anti-vacuity for the client asserts below).
             yield return _harness.WaitUntil(
-                () => TargetOnView(shooter.Client, out Health h) && h.Shield == Health.MaxShield && h.CurrentHealth == Health.MaxHealth,
+                () => TargetOnView(shooter.Client, out Health h) && h.Shield == Health.DefaultMaxShield && h.CurrentHealth == Health.DefaultMaxHealth,
                 "Observer never saw the target at full Shield/Health.",
                 15f);
 
@@ -95,13 +95,13 @@ namespace LightRaiders.Tests
              * spills across the boundary, and needs no transient (Shield==0 while
              * Health==Max) state to be caught between frame polls. A health-first
              * bug drops Health while Shield > 0 and fails this immediately. */
-            yield return _harness.WaitUntil(() => serverHealth.CurrentHealth < Health.MaxHealth, "Target Health never dropped.", 15f);
+            yield return _harness.WaitUntil(() => serverHealth.CurrentHealth < Health.DefaultMaxHealth, "Target Health never dropped.", 15f);
             Assert.That(serverHealth.Shield, Is.EqualTo(0), "Health dropped while the Shield remained - not Shield-before-Health.");
             shooter.Scripted.Intent = new RaiderIntent { AimPoint = shooter.Aim };
 
             // The depletion replicates to the observer.
             yield return _harness.WaitUntil(
-                () => TargetOnView(shooter.Client, out Health h) && h.Shield == 0 && h.CurrentHealth < Health.MaxHealth,
+                () => TargetOnView(shooter.Client, out Health h) && h.Shield == 0 && h.CurrentHealth < Health.DefaultMaxHealth,
                 "Observer never saw the target's depleted Shield/Health.",
                 15f);
         }
@@ -117,7 +117,7 @@ namespace LightRaiders.Tests
 
             // Damage past the Shield into Health, then stop firing.
             shooter.Scripted.Intent = new RaiderIntent { AimPoint = shooter.Aim, FirePressed = true };
-            yield return _harness.WaitUntil(() => serverHealth.CurrentHealth < Health.MaxHealth, "Target Health never dropped.", 15f);
+            yield return _harness.WaitUntil(() => serverHealth.CurrentHealth < Health.DefaultMaxHealth, "Target Health never dropped.", 15f);
             shooter.Scripted.Intent = new RaiderIntent { AimPoint = shooter.Aim };
 
             // Let every in-flight shot resolve so nothing damages the target during the hold.
@@ -129,7 +129,7 @@ namespace LightRaiders.Tests
             int heldShield = serverHealth.Shield;
             int heldHealth = serverHealth.CurrentHealth;
             // Anti-vacuity: the bars really are damaged, so "unchanged" is a meaningful hold.
-            Assert.That(heldHealth, Is.LessThan(Health.MaxHealth), "Precondition: Health should be damaged before the no-regen hold.");
+            Assert.That(heldHealth, Is.LessThan(Health.DefaultMaxHealth), "Precondition: Health should be damaged before the no-regen hold.");
 
             // Tick-gated hold: neither bar rises (nor changes) on its own.
             yield return _harness.WaitForServerTicks(shooter.Server, 30);
@@ -212,8 +212,8 @@ namespace LightRaiders.Tests
                 Is.LessThan(0.1f),
                 "Target did not respawn at its post.");
             Health respawnedHealth = respawned.GetComponent<Health>();
-            Assert.That(respawnedHealth.Shield, Is.EqualTo(Health.MaxShield), "Respawned target did not have full Shield.");
-            Assert.That(respawnedHealth.CurrentHealth, Is.EqualTo(Health.MaxHealth), "Respawned target did not have full Health.");
+            Assert.That(respawnedHealth.Shield, Is.EqualTo(Health.DefaultMaxShield), "Respawned target did not have full Shield.");
+            Assert.That(respawnedHealth.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth), "Respawned target did not have full Health.");
 
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.CountTargets(shooter.Client.ClientManager.Objects.Spawned) == 1,
@@ -304,14 +304,14 @@ namespace LightRaiders.Tests
                 Mathf.Abs(blockerServer.transform.position.z - muzzle.z),
                 Is.LessThan(0.5f),
                 "Blocker Raider is off the shot lane - the pass-through would be vacuous.");
-            Assert.That(targetHealth.Shield, Is.EqualTo(Health.MaxShield), "Target did not start at full Shield.");
+            Assert.That(targetHealth.Shield, Is.EqualTo(Health.DefaultMaxShield), "Target did not start at full Shield.");
 
             /* Fire: the shot must pass THROUGH the friendly Raider and damage the
              * target behind it. If friendly fire were on, the Raider would consume
              * the shot and the target would never be touched. */
             shooterScripted.Intent = new RaiderIntent { AimPoint = aim, FirePressed = true };
             yield return _harness.WaitUntil(
-                () => targetHealth.Shield < Health.MaxShield,
+                () => targetHealth.Shield < Health.DefaultMaxShield,
                 "Target behind a friendly Raider never took damage - the shot was consumed by the Raider.",
                 15f);
             shooterScripted.Intent = new RaiderIntent { AimPoint = aim };
@@ -328,8 +328,8 @@ namespace LightRaiders.Tests
             Assert.IsNotNull(
                 blockerHealth,
                 "Blocker Raider has no Health - Raiders became damageable in #17; the friendly-fire proof reads its bars.");
-            Assert.That(blockerHealth.Shield, Is.EqualTo(Health.MaxShield), "Friendly fire depleted the blocker Raider's Shield.");
-            Assert.That(blockerHealth.CurrentHealth, Is.EqualTo(Health.MaxHealth), "Friendly fire damaged the blocker Raider's Health.");
+            Assert.That(blockerHealth.Shield, Is.EqualTo(Health.DefaultMaxShield), "Friendly fire depleted the blocker Raider's Shield.");
+            Assert.That(blockerHealth.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth), "Friendly fire damaged the blocker Raider's Health.");
         }
 
         /// <summary>Handles for a settled, +X-facing single shooter shared by the combat tests.</summary>
