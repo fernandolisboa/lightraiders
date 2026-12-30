@@ -7,8 +7,7 @@ namespace LightRaiders
     /// <summary>
     /// Server-side Raider death: when the sibling Health reaches zero, the Raider is
     /// removed from play and the session's RaiderRespawner is told where it fell and
-    /// who owned it - it drops a loot bag and respawns the owner's Raider after a
-    /// delay. Server-authoritative per ADR-0005: OnStartServer runs on the server
+    /// who owned it - it drops a loot bag and decides whether the owner gets another. Server-authoritative per ADR-0005: OnStartServer runs on the server
     /// alone, so death is decided nowhere else.
     /// </summary>
     [RequireComponent(typeof(Health))]
@@ -40,14 +39,16 @@ namespace LightRaiders
             RaiderRespawner respawner = base.NetworkManager != null
                 ? base.NetworkManager.GetComponent<RaiderRespawner>()
                 : null;
+
+            /* First, so that a client told it has fallen no longer owns a Raider. Any
+             * respawn brings a fresh Raider, not this one. */
+            Despawn();
+
             if (respawner != null)
                 respawner.HandleRaiderDeath(owner, deathPosition, deathLayer);
             else
                 // Misconfiguration: surface it loudly rather than silently vanishing a player.
                 Debug.LogWarning("RaiderDeathHandler found no RaiderRespawner on the session NetworkManager - the Raider despawns with no loot bag and no respawn. Wire a RaiderRespawner beside the NetworkManager.");
-
-            // Removed from play; the respawn brings a fresh Raider, not this one.
-            Despawn();
         }
     }
 }

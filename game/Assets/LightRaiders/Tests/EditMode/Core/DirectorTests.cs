@@ -201,6 +201,26 @@ namespace LightRaiders.Tests
             Assert.That(FirstRanks(80f, 1, live, AllRanks), Is.All.Null);
         }
 
+        [Test]
+        public void AnotherThrone_ManifestsThreeMinutesAfterAKill_AndTheOthersKeepComing()
+        {
+            const uint died = 1000;
+            const uint returns = died + 180 * TicksPerSecond;
+            Director director = NewDirector(1, AllRanks, FarAway);
+            var live = new List<ChoirRank>();
+            Fill(director, 0, 80f, 1, live);
+            Assert.That(live, Has.Exactly(1).EqualTo(ChoirRank.Throne));
+
+            live.Clear();
+            director.UnitDied(ChoirRank.Throne, died);
+            Fill(director, died, 80f, 1, live);
+            Assert.That(live, Is.Not.Empty.And.No.Member(ChoirRank.Throne));
+            Fill(director, returns - 1, 80f, 1, live);
+            Assert.That(live, Has.No.Member(ChoirRank.Throne), "it came back early");
+            Fill(director, returns, 80f, 1, live);
+            Assert.That(live, Has.Exactly(1).EqualTo(ChoirRank.Throne));
+        }
+
         [TestCase(ChoirRank.Chorister)]
         [TestCase(ChoirRank.Power)]
         [TestCase(ChoirRank.Herald)]
@@ -356,6 +376,106 @@ namespace LightRaiders.Tests
                             Is.GreaterThanOrEqualTo(GroupFormation.SpacingMeters * GroupFormation.SpacingMeters - 0.001));
                 }
             }
+        }
+
+        [TestCase(10f, 1)]
+        [TestCase(50f, 2)]
+        [TestCase(79f, 3)]
+        public void AnExfilWave_IsWorthHalfTheBudget(float escalation, int raiders)
+        {
+            for (int seed = 0; seed < 100; seed++)
+            {
+                IReadOnlyList<(ChoirRank Rank, int Count)> wave = NewDirector(seed, AllRanks, FarAway).PickWave(escalation, raiders);
+
+                Assert.That(wave.Sum(group => ChoirTuning.Cost(group.Rank) * group.Count),
+                    Is.EqualTo(LiveBudget.Points(escalation, raiders) / 2));
+                Assert.That(wave.Select(group => group.Rank), Has.None.EqualTo(ChoirRank.Throne));
+                Assert.That(wave.Select(group => ChoirTuning.UnlocksAt(group.Rank)), Is.All.LessThanOrEqualTo(escalation));
+                Assert.That(wave.All(group => group.Count >= 1 && group.Count <= ChoirTuning.GroupSize(group.Rank).Max));
+            }
+        }
+
+        [Test]
+        public void GroupsOfAWave_TakeTurnsAtTheNearestSites()
+        {
+            Director director = NewDirector(1, AllRanks, Site(140f, 0f), Site(20f, 0f), Site(30f, 0f), Site(40f, 0f));
+
+            List<int> sites = Enumerable.Range(0, 4).Select(group =>
+            {
+                director.TryPickReinforcementSite(0f, 0f, AtTheOrigin, out int site, group);
+                return site;
+            }).ToList();
+
+            Assert.That(sites, Is.EqualTo(new[] { 1, 2, 3, 1 }));
+        }
+
+        [Test]
+        public void GroupsOfAWave_WaitAroundTheSite_UntilItDeparts()
+        {
+            List<GuardPost> posts = Enumerable.Range(0, 16).Select(group => GuardPost.Around(10f, 20f, group, 1350)).ToList();
+
+            Assert.That((posts[0].X, posts[0].Z), Is.EqualTo((10f, 20f)));
+            Assert.That(posts.Select(post => post.UntilTick), Is.All.EqualTo(1350));
+            for (int i = 0; i < posts.Count; i++)
+            {
+                Assert.That(Math.Sqrt(Math.Pow(posts[i].X - 10f, 2) + Math.Pow(posts[i].Z - 20f, 2)),
+                    Is.LessThanOrEqualTo(ChoirTuning.ExfilWaveSpreadMeters + 0.001));
+                for (int j = 0; j < i; j++)
+                    Assert.That(Math.Sqrt(Math.Pow(posts[i].X - posts[j].X, 2) + Math.Pow(posts[i].Z - posts[j].Z, 2)), Is.GreaterThan(0.8));
+            }
+        }
+
+        [TestCase(39, true)]
+        [TestCase(42, false)]
+        public void Reinforcements_CountTowardTheCap(int reinforcements, bool manifests)
+        {
+            bool manifested = NewDirector(1, new[] { ChoirRank.Chorister }, FarAway)
+                .TryManifest(0, 100f, 3, NoUnits, AtTheOrigin, out _, reinforcements);
+
+            Assert.That(manifested, Is.EqualTo(manifests));
+        }
+
+        [Test]
+        public void Reinforcements_DoNotSpendTheBudget()
+        {
+            bool manifested = NewDirector(1, new[] { ChoirRank.Power }, FarAway)
+                .TryManifest(0, 0f, 1, NoUnits, AtTheOrigin, out _, reinforcements: 20);
+
+            Assert.That(manifested);
+        }
+
+        [TestCase(6, 0, 6)]
+        [TestCase(6, 40, 5)]
+        [TestCase(6, 45, 0)]
+        [TestCase(1, 50, 0)]
+        public void Reinforcements_RespectTheCapOf45(int wanted, int alive, int fit)
+        {
+            Assert.That(Director.RoomFor(wanted, alive), Is.EqualTo(fit));
+        }
+
+        [Test]
+        public void Reinforcements_ManifestAtTheNearestOffScreenSurfaceSite()
+        {
+            var sites = new[]
+            {
+                Site(100f, 0f),
+                Site(1f, 0f), // on screen
+                new ManifestSite(Undercroft, LayerKind.Undercroft, 40f, 0f),
+                Site(40f, 0f),
+            };
+
+            bool found = NewDirector(1, AllRanks, sites).TryPickReinforcementSite(0f, 0f, AtTheOrigin, out int site);
+
+            Assert.That(found);
+            Assert.That(site, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Reinforcements_NeverManifestOnTopOfARaider()
+        {
+            bool found = NewDirector(1, AllRanks, Site(1f, 0f)).TryPickReinforcementSite(0f, 0f, AtTheOrigin, out _);
+
+            Assert.That(found, Is.False);
         }
     }
 }

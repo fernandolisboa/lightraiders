@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using FishNet.Managing;
 using FishNet.Object;
 using NUnit.Framework;
@@ -12,11 +13,14 @@ using UnityEditor;
 namespace LightRaiders.Tests
 {
     /// <summary>
-    /// What the PlayMode tests of every Choir unit share: a floor, a server with neutral Raiders, spawning, cover
-    /// and walkable ground.
+    /// What the PlayMode tests of every Choir unit share: a floor, a server with neutral Raiders, spawning, cover,
+    /// walkable ground and a door to another Layer.
     /// </summary>
     public abstract class ChoirPlayModeTests
     {
+        protected const int RoomLayer = 3;
+        protected static readonly Vector3 RoomOrigin = new Vector3(300f, 0f, 300f);
+
         protected NetworkSessionHarness _harness;
         protected List<GameObject> _sceneObjects;
 
@@ -138,6 +142,9 @@ namespace LightRaiders.Tests
             return box;
         }
 
+        protected static List<ChoirUnit> Units(NetworkManager server) =>
+            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
+
         /// <summary>Puts every box made so far under one map root, and builds its NavMesh as a started server does.</summary>
         protected void MakeWalkable(NetworkManager server)
         {
@@ -147,6 +154,28 @@ namespace LightRaiders.Tests
             _sceneObjects.Add(map);
             map.AddComponent<ChoirNavMesh>().SetNetworkManager(server);
         }
+
+        /// <summary>A director whose groups all walk one route.</summary>
+        protected EscalationDirector AddDirector(NetworkManager server, string[] prefabPaths, PatrolRoute route, params Vector3[] positions)
+        {
+            ManifestPoint[] points = positions.Select(position =>
+            {
+                GameObject point = new GameObject("TestManifestPoint");
+                _sceneObjects.Add(point);
+                point.transform.position = position;
+                point.AddComponent<LayerInfo>();
+                ManifestPoint manifestPoint = point.AddComponent<ManifestPoint>();
+                manifestPoint.Configure(route);
+                return manifestPoint;
+            }).ToArray();
+
+            EscalationDirector director = server.gameObject.AddComponent<EscalationDirector>();
+            director.Configure(prefabPaths.Select(LoadPrefab).ToArray(), points);
+            director.SetNetworkManager(server);
+            return director;
+        }
+
+        protected PatrolRoute PatrolAwayFrom(Vector3 start) => CreateRoute(start, start + new Vector3(0f, 0f, 20f));
 
         protected PatrolRoute CreateRoute(params Vector3[] waypoints)
         {
@@ -160,6 +189,41 @@ namespace LightRaiders.Tests
             }
 
             return route.AddComponent<PatrolRoute>();
+        }
+
+        /// <summary>
+        /// A door on the Surface at the origin, linked to one in a room of its own far away (ADR-0008).
+        /// </summary>
+        protected Door CreateDoorToRoom(LayerSize size)
+        {
+            CreateBox("RoomFloor", RoomOrigin + new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1f, 24f));
+
+            GameObject room = new GameObject("TestRoom");
+            _sceneObjects.Add(room);
+            room.AddComponent<LayerInfo>().Configure(RoomLayer, "Test room", size);
+
+            Door outside = CreateDoor(Vector3.zero, Vector3.back, LayerMember.Surface);
+            Door inside = CreateDoor(RoomOrigin + new Vector3(0f, 0f, -10f), Vector3.forward, RoomLayer);
+            Door.Link(outside, inside);
+            return outside;
+        }
+
+        private Door CreateDoor(Vector3 position, Vector3 facing, int layer)
+        {
+            GameObject go = new GameObject("TestDoor");
+            _sceneObjects.Add(go);
+            go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(facing));
+            Door door = go.AddComponent<Door>();
+            door.Configure(layer, null, null);
+            return door;
+        }
+
+        protected IEnumerator TakeDoor(RaiderHandle raider)
+        {
+            raider.Scripted.Intent = new RaiderIntent { Interact = true };
+            yield return _harness.WaitUntil(
+                () => LayerMember.ServerLayerOf(raider.Server) == RoomLayer, "The Raider never took the door.");
+            raider.Scripted.Intent = new RaiderIntent();
         }
     }
 }

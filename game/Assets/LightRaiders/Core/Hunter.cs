@@ -12,13 +12,17 @@ namespace LightRaiders.Core
         private readonly ChoirGroup _group;
         private readonly Func<PerceivedRaider, bool> _canAttack;
         private readonly uint _memoryTicks;
+        private readonly bool _knowsEveryRaider;
         private readonly List<PerceivedRaider> _refuges = new List<PerceivedRaider>();
+        private uint _now;
 
-        public Hunter(ChoirGroup group, int ticksPerSecond, Func<PerceivedRaider, bool> canAttack)
+        /// <param name="knowsEveryRaider">Whether it hunts them all from the start, noticed or not.</param>
+        public Hunter(ChoirGroup group, int ticksPerSecond, Func<PerceivedRaider, bool> canAttack, bool knowsEveryRaider = false)
         {
             _group = group;
             _canAttack = canAttack;
             _memoryTicks = Ticks.FromSeconds(ChoirTuning.MemorySeconds, ticksPerSecond);
+            _knowsEveryRaider = knowsEveryRaider;
         }
 
         /// <summary>The doors found by the last <see cref="TryFindRefuges"/>.</summary>
@@ -30,16 +34,20 @@ namespace LightRaiders.Core
         /// </summary>
         public void Notice(uint tick, IReadOnlyList<PerceivedRaider> raiders)
         {
+            _now = tick;
             for (int i = 0; i < raiders.Count; i++)
             {
                 PerceivedRaider raider = raiders[i];
-                bool isNoticed = raider.Place == RaiderPlace.Here
+                bool isNoticed = _knowsEveryRaider || (raider.Place == RaiderPlace.Here
                     ? IsNoticeable(raider)
-                    : _group.Remembers(raider.Id, tick, _memoryTicks);
+                    : _group.Remembers(raider.Id, tick, _memoryTicks));
                 if (isNoticed)
                     _group.Notice(raider.Id, tick);
             }
         }
+
+        /// <summary>Whether the group still knows about a Raider, as of the last <see cref="Notice"/>.</summary>
+        public bool Knows(int raiderId) => _group.Remembers(raiderId, _now, _memoryTicks);
 
         /// <summary>
         /// Picks a Raider who can be attacked right now if there is one, then one in this Layer over one behind a

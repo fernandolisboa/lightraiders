@@ -86,7 +86,25 @@ namespace LightRaiders
 
             _departTick.Value = base.TimeManager.Tick + (uint)Mathf.CeilToInt(_countdownSeconds * base.TimeManager.TickRate);
             _state.Value = ExfilState.Called;
+            BringTheChoir();
             return true;
+        }
+
+        /// <summary>Server: the raid is over, and its call with it. The next raid makes its own.</summary>
+        public void ServerCancelCall()
+        {
+            if (_state.Value == ExfilState.Called)
+                _state.Value = ExfilState.Idle;
+        }
+
+        /// <summary>A call is loud (#62): it raises Escalation and, on maps the Choir populates, sends a wave here.</summary>
+        private void BringTheChoir()
+        {
+            if (base.NetworkManager.TryGetComponent(out RaidService raid))
+                raid.ServerCallExfil();
+            // After the raid, so that the wave is sized by the Escalation that the call raised.
+            if (base.NetworkManager.TryGetComponent(out EscalationDirector director))
+                director.ServerSendWave(transform.position, _departTick.Value);
         }
 
         private void ServerTick()

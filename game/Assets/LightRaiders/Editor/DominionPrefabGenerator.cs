@@ -1,6 +1,5 @@
 using LightRaiders.Core;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace LightRaiders.Editor
 {
@@ -30,18 +29,18 @@ namespace LightRaiders.Editor
             visual.transform.localPosition = new Vector3(0f, 1f, 0f);
             visual.transform.localScale = new Vector3(2f, 2f, 1.4f);
 
-            CreateMark(root, PrimitiveType.Sphere, "ChestCore", weakPointMaterial,
+            ChoirPrefabParts.CreateMark(root, PrimitiveType.Sphere, "ChestCore", weakPointMaterial,
                 new Vector3(0f, 1.8f, 0.65f), new Vector3(0.7f, 0.7f, 0.7f));
-            CreateMark(root, PrimitiveType.Cube, "Spine", weakPointMaterial,
+            ChoirPrefabParts.CreateMark(root, PrimitiveType.Cube, "Spine", weakPointMaterial,
                 new Vector3(0f, 1.3f, -0.7f), new Vector3(0.35f, 1.6f, 0.2f));
 
-            Transform chargeGlow = CreateEffect(root, PrimitiveType.Sphere, "ChargeGlow", beamMaterial, Vector3.one);
+            Transform chargeGlow = ChoirPrefabParts.CreateEffect(root, PrimitiveType.Sphere, "ChargeGlow", beamMaterial, Vector3.one);
             // Over the chest core, high enough that the body never hides it from the camera.
             chargeGlow.localPosition = new Vector3(0f, 2.3f, 0.9f);
             // Placed and sized while it fires.
-            Transform beam = CreateEffect(root, PrimitiveType.Cube, "Beam", beamMaterial, Vector3.one);
-            Transform plateSpark = CreateEffect(root, PrimitiveType.Cube, "PlateSpark", plateSparkMaterial, Vector3.one * 0.35f);
-            Transform weakPointSpark = CreateEffect(root, PrimitiveType.Sphere, "WeakPointSpark", weakPointMaterial, Vector3.one * 0.9f);
+            Transform beam = ChoirPrefabParts.CreateEffect(root, PrimitiveType.Cube, "Beam", beamMaterial, Vector3.one);
+            Transform plateSpark = ChoirPrefabParts.CreateEffect(root, PrimitiveType.Cube, "PlateSpark", plateSparkMaterial, Vector3.one * 0.35f);
+            Transform weakPointSpark = ChoirPrefabParts.CreateEffect(root, PrimitiveType.Sphere, "WeakPointSpark", weakPointMaterial, Vector3.one * 0.9f);
             ChoirPrefabParts.AddManifestGlow(root, weakPointMaterial);
 
             Dominion dominion = root.AddComponent<Dominion>();
@@ -51,24 +50,6 @@ namespace LightRaiders.Editor
             ChoirPrefabParts.SetField(dominion, "_weakPointSpark", field => field.objectReferenceValue = weakPointSpark);
 
             ChoirPrefabParts.Save(root, SessionAssetPaths.DominionPrefab);
-        }
-
-        /// <summary>A piece that is only seen: the body alone takes the shots.</summary>
-        private static Transform CreateMark(
-            GameObject root, PrimitiveType shape, string name, Material material, Vector3 position, Vector3 scale)
-        {
-            GameObject mark = ChoirPrefabParts.CreatePart(root, shape, name, material);
-            Object.DestroyImmediate(mark.GetComponent<Collider>());
-            mark.transform.localPosition = position;
-            mark.transform.localScale = scale;
-            return mark.transform;
-        }
-
-        private static Transform CreateEffect(GameObject root, PrimitiveType shape, string name, Material material, Vector3 scale)
-        {
-            Transform effect = CreateMark(root, shape, name, material, Vector3.zero, scale);
-            effect.gameObject.SetActive(false);
-            return effect;
         }
     }
 }

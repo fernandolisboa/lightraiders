@@ -46,6 +46,8 @@ namespace LightRaiders.Editor
             PowerPrefabGenerator.Generate();
             ChoristerPrefabGenerator.Generate();
             DominionPrefabGenerator.Generate();
+            HeraldPrefabGenerator.Generate();
+            ThronePrefabGenerator.Generate();
             WaygatePrefabGenerator.Generate();
             ExfilSitePrefabGenerator.Generate();
             HatchPrefabGenerator.Generate();

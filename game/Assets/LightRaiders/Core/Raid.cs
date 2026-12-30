@@ -16,7 +16,10 @@ namespace LightRaiders.Core
         /// <summary>The raid has just ended: clear the Choir.</summary>
         public bool Reset { get; }
 
-        /// <summary>Ranks to announce. Those available from the start of a raid never unlock.</summary>
+        /// <summary>
+        /// Ranks to announce. Those available from the start of a raid never unlock, and a Throne is announced when it
+        /// manifests instead.
+        /// </summary>
         public IReadOnlyList<ChoirRank> Unlocked { get; }
     }
 
@@ -38,6 +41,9 @@ namespace LightRaiders.Core
         /// <summary>Raiders in play or waiting to respawn.</summary>
         public int Raiders { get; private set; }
 
+        /// <summary>Whether a Raider who dies now stays out of this raid, instead of respawning.</summary>
+        public bool DeathIsFinal { get; private set; }
+
         public int Budget => LiveBudget.Points(Escalation, Raiders);
 
         public RaidTick Tick(double seconds, int inPlay, int waiting)
@@ -48,6 +54,7 @@ namespace LightRaiders.Core
             if (Raiders == 0)
             {
                 _escalation = null;
+                DeathIsFinal = false;
                 return new RaidTick(wasInProgress, Array.Empty<ChoirRank>());
             }
 
@@ -62,6 +69,15 @@ namespace LightRaiders.Core
             return new RaidTick(false, TakeUnlocked());
         }
 
+        /// <summary>A Herald finished a song. Does nothing while no raid is in progress.</summary>
+        public void FinishSong() => _escalation?.FinishSong();
+
+        /// <summary>From the first Throne on, death is final. Does nothing while no raid is in progress.</summary>
+        public void ThroneManifested() => DeathIsFinal = InProgress;
+
+        /// <summary>Does nothing while no raid is in progress.</summary>
+        public void CallExfil() => _escalation?.CallExfil();
+
         /// <summary>Does nothing while no raid is in progress.</summary>
         public void DebugJump() => _escalation?.DebugJump();
 
@@ -71,7 +87,7 @@ namespace LightRaiders.Core
             _announcedUpTo = Escalation;
 
             return Ranks
-                .Where(rank => ChoirTuning.UnlocksAt(rank) > from && ChoirTuning.UnlocksAt(rank) <= _announcedUpTo)
+                .Where(rank => rank != ChoirRank.Throne && ChoirTuning.UnlocksAt(rank) > from && ChoirTuning.UnlocksAt(rank) <= _announcedUpTo)
                 .ToList();
         }
     }

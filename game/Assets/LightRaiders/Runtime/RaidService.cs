@@ -15,6 +15,12 @@ namespace LightRaiders
         public ChoirRank Rank;
     }
 
+    /// <summary>Server → everyone in the raid: a Throne is here, and from now on death is final.</summary>
+    public struct ThroneManifestedBroadcast : IBroadcast
+    {
+        public byte Unused;
+    }
+
     /// <summary>Server → every client, development builds only: the numbers players never see.</summary>
     public struct RaidDebugBroadcast : IBroadcast
     {
@@ -42,6 +48,8 @@ namespace LightRaiders
         private NetworkManager _networkManager;
 
         private readonly List<NetworkConnection> _raiders = new List<NetworkConnection>();
+        /* Those in the raid who heard of the Throne. A list, because a connection's hash changes when it closes. */
+        private readonly List<NetworkConnection> _toldDeathIsFinal = new List<NetworkConnection>();
         private Raid _raid = new Raid();
         private bool _hooked;
 
@@ -49,6 +57,14 @@ namespace LightRaiders
         public float Escalation => _raid.Escalation;
         /// <summary>Raiders in play or waiting to respawn.</summary>
         public int Raiders => _raid.Raiders;
+        /// <summary>Whether a Raider who dies now stays out of this raid.</summary>
+        public bool DeathIsFinal => _raid.DeathIsFinal;
+
+        /// <summary>A Herald sang to the end (#60).</summary>
+        public void ServerFinishSong() => _raid.FinishSong();
+
+        /// <summary>Server: an idle Exfil site has just been called.</summary>
+        public void ServerCallExfil() => _raid.CallExfil();
 
         public void SetNetworkManager(NetworkManager networkManager)
         {
@@ -99,7 +115,14 @@ namespace LightRaiders
             RaidTick tick = _raid.Tick(_networkManager.TimeManager.TickDelta, inPlay, _raiders.Count - inPlay);
 
             if (tick.Reset)
+            {
                 ClearChoir();
+                foreach (NetworkObject site in Spawned<ExfilSite>())
+                    site.GetComponent<ExfilSite>().ServerCancelCall();
+                ExtractionService extraction = ExtractionService.Of(_networkManager);
+                if (extraction != null)
+                    extraction.ServerRaidEnded();
+            }
 
             foreach (ChoirRank rank in tick.Unlocked)
             {
@@ -107,8 +130,33 @@ namespace LightRaiders
                     _networkManager.ServerManager.Broadcast(raider, new RankUnlockedBroadcast { Rank = rank });
             }
 
+            TellDeathIsFinal();
+
             if (Debug.isDebugBuild)
                 BroadcastDebug();
+        }
+
+        /// <summary>Call when a Throne manifests: everyone in the raid hears of it on the next tick, in every Layer.</summary>
+        public void ServerThroneManifested()
+        {
+            _raid.ThroneManifested();
+            _toldDeathIsFinal.Clear();
+        }
+
+        /// <summary>Also tells whoever enters later, before they lose their Raider to a rule they never heard of.</summary>
+        private void TellDeathIsFinal()
+        {
+            _toldDeathIsFinal.RemoveAll(raider => !_raiders.Contains(raider));
+            if (!DeathIsFinal)
+                return;
+
+            foreach (NetworkConnection raider in _raiders)
+            {
+                if (_toldDeathIsFinal.Contains(raider))
+                    continue;
+                _toldDeathIsFinal.Add(raider);
+                _networkManager.ServerManager.Broadcast(raider, new ThroneManifestedBroadcast());
+            }
         }
 
         /// <summary>Fills <see cref="_raiders"/>: those in play first, then those waiting to respawn.</summary>

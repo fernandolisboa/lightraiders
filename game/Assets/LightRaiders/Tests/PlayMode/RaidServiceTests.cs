@@ -104,10 +104,7 @@ namespace LightRaiders.Tests
         {
             yield return StartServer();
             NetworkManager client = CreateClient();
-            GameObject overlayGo = new GameObject("ExtractionClient");
-            _sceneObjects.Add(overlayGo);
-            ExtractionClient extraction = overlayGo.AddComponent<ExtractionClient>();
-            extraction.SetNetworkManager(client);
+            ExtractionClient extraction = AddExtractionClient(client);
             yield return Join(client);
             yield return JumpOnServer(client);
             int unitId = SpawnOnServer(asChoir: true).ObjectId;
@@ -128,6 +125,49 @@ namespace LightRaiders.Tests
             extraction.RequestRejoin();
             yield return _harness.WaitUntil(() => _raid.InProgress, "The rejoin never started a raid.");
             Assert.That(_raid.Escalation, Is.LessThan(1f), "The new raid did not start at zero.");
+        }
+
+        [UnityTest]
+        public IEnumerator Death_IsFinalOnceAThroneManifested_ButAPendingRespawnStillHappens_AndF8WaitsForTheNextRaid()
+        {
+            yield return StartServer();
+            NetworkManager clientA = CreateClient();
+            NetworkManager clientB = CreateClient();
+            ExtractionClient screenA = AddExtractionClient(clientA);
+            ExtractionClient screenB = AddExtractionClient(clientB);
+            yield return Join(clientA);
+            yield return Join(clientB);
+
+            // A dies before the Throne, and respawns after it.
+            Kill(clientA);
+            _raid.ServerThroneManifested();
+            Assert.That(RaidersOnServer, Is.EqualTo(1), "Precondition: A should be dead.");
+            yield return _harness.WaitUntil(() => RaidersOnServer == 2, "The pending respawn was cancelled.");
+            yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "A never got its Raider back.");
+            Assert.That(screenA.IsFallen, Is.False);
+
+            // A dies again, for good.
+            Kill(clientA);
+            yield return _harness.WaitUntil(() => screenA.IsFallen, "A never saw the Fallen screen.");
+            clientA.ClientManager.Broadcast(new RejoinRequestBroadcast());
+            yield return _harness.WaitForServerTicks(_server, RaiderRespawner.RespawnTicks(_server.TimeManager) + 10);
+            Assert.That(RaidersOnServer, Is.EqualTo(1), "A came back into the raid it fell in.");
+            Assert.That(_raid.InProgress, "The raid ended with B still in play.");
+            Assert.That(screenA.IsFallen && !screenA.MayRejoin, "A was offered a rejoin during the raid.");
+
+            // B is the last one.
+            Kill(clientB);
+            yield return _harness.WaitUntil(() => !_raid.InProgress, "The raid never reset after the last Raider fell.");
+            yield return _harness.WaitUntil(() => screenA.MayRejoin && screenB.IsFallen && screenB.MayRejoin, "A client was never offered a rejoin.");
+
+            screenA.RequestRejoin();
+            yield return _harness.WaitUntil(() => _raid.InProgress, "The rejoin never started a raid.");
+            Assert.That(_raid.Escalation, Is.LessThan(1f), "The new raid did not start at zero.");
+            Assert.That(_raid.DeathIsFinal, Is.False, "Death was final from the start of the new raid.");
+            yield return _harness.WaitUntil(() => !screenA.IsFallen, "The Fallen screen stayed after the rejoin.");
+
+            screenB.RequestRejoin();
+            yield return _harness.WaitUntil(() => RaidersOnServer == 2, "B could not join the new raid.");
         }
 
         [UnityTest]
@@ -159,10 +199,7 @@ namespace LightRaiders.Tests
         {
             yield return StartServer();
             NetworkManager client = CreateClient();
-            GameObject announcementsGo = new GameObject("RaidAnnouncements");
-            _sceneObjects.Add(announcementsGo);
-            RaidAnnouncements announcements = announcementsGo.AddComponent<RaidAnnouncements>();
-            announcements.SetNetworkManager(client);
+            RaidAnnouncements announcements = AddAnnouncements(client);
             yield return Join(client);
 
             NetworkObject raider = ServerRaiderOf(client);
@@ -174,6 +211,21 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => announcements.LastRank == ChoirRank.Herald,
                 "The Herald was never announced to a client inside an interior.");
             Assert.That(LayerMember.ServerLayerOf(raider), Is.EqualTo(InteriorLayer));
+        }
+
+        [UnityTest]
+        public IEnumerator ARaiderWhoEntersAfterTheThrone_IsToldThatDeathIsFinal()
+        {
+            yield return StartServer();
+            yield return Join(CreateClient());
+            _raid.ServerThroneManifested();
+            yield return _harness.WaitForServerTicks(_server, 5);
+
+            NetworkManager late = CreateClient();
+            RaidAnnouncements announcements = AddAnnouncements(late);
+            yield return Join(late);
+
+            yield return _harness.WaitUntil(() => announcements.LastRank == ChoirRank.Throne, "The late Raider was never told.");
         }
 
         [UnityTest]
@@ -227,6 +279,28 @@ namespace LightRaiders.Tests
             NetworkSessionHarness.FindOwnedRaider(client).GetComponent<RaiderMovement>()
                 .SetIntentProvider(new ScriptedRaiderIntentProvider());
             yield return _harness.WaitUntil(() => _raid.InProgress, "The raid never began.");
+        }
+
+        private int RaidersOnServer => NetworkSessionHarness.CountRaiders(_server.ServerManager.Objects.Spawned);
+
+        private void Kill(NetworkManager client) => ServerRaiderOf(client).GetComponent<Health>().ApplyDamageOnServer(LethalDamage);
+
+        private ExtractionClient AddExtractionClient(NetworkManager client)
+        {
+            GameObject go = new GameObject("ExtractionClient");
+            _sceneObjects.Add(go);
+            ExtractionClient extraction = go.AddComponent<ExtractionClient>();
+            extraction.SetNetworkManager(client);
+            return extraction;
+        }
+
+        private RaidAnnouncements AddAnnouncements(NetworkManager client)
+        {
+            GameObject go = new GameObject("RaidAnnouncements");
+            _sceneObjects.Add(go);
+            RaidAnnouncements announcements = go.AddComponent<RaidAnnouncements>();
+            announcements.SetNetworkManager(client);
+            return announcements;
         }
 
         private RaidDebugOverlay AddOverlay(NetworkManager client)

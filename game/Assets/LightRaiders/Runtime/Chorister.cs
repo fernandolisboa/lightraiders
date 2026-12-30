@@ -8,11 +8,10 @@ namespace LightRaiders
 {
     /// <summary>
     /// The Choir's swarmer (#56): it runs at the Raiders its pack notices and strikes in melee after a wind-up
-    /// everyone can see, keeping a little distance from the rest of the pack. On the server it gathers what it
-    /// perceives, <see cref="ChoristerBrain"/> decides, and it carries the answer out (ADR-0005, ADR-0009).
+    /// everyone can see, keeping a little distance from the rest of the pack. <see cref="ChoristerBrain"/> decides
+    /// for it.
     /// </summary>
-    [RequireComponent(typeof(ChoirUnit))]
-    public sealed class Chorister : NetworkBehaviour
+    public sealed class Chorister : ChoirHunter
     {
         private const float MinGlowScale = 0.2f;
         private const float MaxGlowScale = 0.6f;
@@ -26,33 +25,23 @@ namespace LightRaiders
         private Transform _windUpGlow;
 
         private readonly SyncVar<bool> _windingUp = new();
-        private readonly SyncVar<uint> _stateStartTick = new();
 
-        private readonly List<PerceivedRaider> _raiders = new List<PerceivedRaider>();
         private ChoristerBrain _brain;
-        private ChoirUnit _unit;
-        private NavMeshWalker _walker;
 
         public bool IsWindingUp => _windingUp.Value;
-        public uint StateStartTick => _stateStartTick.Value;
         /// <summary>Whether this peer is drawing the wind-up.</summary>
         public bool IsGlowing => _windUpGlow.gameObject.activeSelf;
 
-        public override void OnStartServer()
+        protected override NavMeshWalker CreateWalker(float tickSeconds) =>
+            new NavMeshWalker(transform, ChoristerTuning.SpeedMetersPerSecond * tickSeconds);
+
+        protected override void Begin(int ticksPerSecond, ChoirGroup group)
         {
-            _unit = GetComponent<ChoirUnit>();
-            _brain = new ChoristerBrain(base.TimeManager.TickRate, _unit.Group);
-            _walker = new NavMeshWalker(transform, ChoristerTuning.SpeedMetersPerSecond * (float)base.TimeManager.TickDelta);
+            _brain = new ChoristerBrain(ticksPerSecond, group);
             PublishState();
-            base.TimeManager.OnTick += ServerTick;
         }
 
-        public override void OnStopServer()
-        {
-            _brain?.Leave();
-            if (base.TimeManager != null)
-                base.TimeManager.OnTick -= ServerTick;
-        }
+        protected override void End() => _brain?.Leave();
 
         private void Update()
         {
@@ -61,38 +50,33 @@ namespace LightRaiders
             WindUpGlow.Draw(_windUpGlow, windingUp, windingUp ? base.TimeManager.Tick : 0, StateStartTick, windUpTicks, MinGlowScale, MaxGlowScale);
         }
 
-        private void ServerTick()
+        protected override void Act(uint tick, IReadOnlyList<PerceivedRaider> raiders)
         {
-            // A blow or a bolt can despawn this unit earlier in the same tick.
-            if (!IsServerInitialized || _unit.IsManifesting)
-                return;
-
-            ChoirSenses.PerceiveRaiders(_unit, _raiders);
-            ChoristerAction action = _brain.Next(base.TimeManager.Tick, _raiders);
+            ChoristerAction action = _brain.Next(tick, raiders);
             Vector3 toTarget = new Vector3(action.TargetX, 0f, action.TargetZ);
             switch (action.Kind)
             {
                 case ChoristerActionKind.Patrol:
-                    _unit.PatrolStep(_walker);
+                    Unit.PatrolStep(Walker);
                     break;
                 case ChoristerActionKind.Approach:
-                    _walker.StepToward(transform.position + toTarget);
+                    Walker.StepToward(transform.position + toTarget);
                     break;
                 case ChoristerActionKind.BeginWindUp:
                     if (toTarget != Vector3.zero)
                         transform.rotation = Quaternion.LookRotation(toTarget, Vector3.up);
                     break;
                 case ChoristerActionKind.Lunge:
-                    _walker.MoveStraight(toTarget * (ChoristerTuning.LungeMetersPerSecond * (float)base.TimeManager.TickDelta));
+                    Walker.MoveStraight(toTarget * (ChoristerTuning.LungeMetersPerSecond * (float)base.TimeManager.TickDelta));
                     break;
                 case ChoristerActionKind.Strike:
                     Strike(action.RaiderId);
                     break;
                 case ChoristerActionKind.Follow:
-                    _unit.Follow(_walker, transform.position + toTarget);
+                    Unit.Follow(Walker, transform.position + toTarget);
                     break;
                 case ChoristerActionKind.Retreat:
-                    _unit.Retreat(_walker, _brain.Refuges);
+                    Unit.Retreat(Walker, _brain.Refuges);
                     break;
             }
 
@@ -106,7 +90,7 @@ namespace LightRaiders
         private void PublishState()
         {
             _windingUp.Value = _brain.IsWindingUp;
-            _stateStartTick.Value = _brain.StateStartTick;
+            PublishStateStart(_brain.StateStartTick);
         }
 
         private void Strike(int raiderId)
@@ -137,7 +121,7 @@ namespace LightRaiders
             (float x, float z) = PackSpacing.Push(base.ObjectId, _neighbors,
                 ChoristerTuning.SpreadMetersPerSecond * (float)base.TimeManager.TickDelta);
             if (x != 0f || z != 0f)
-                _walker.MoveStraight(new Vector3(x, 0f, z));
+                Walker.MoveStraight(new Vector3(x, 0f, z));
         }
     }
 }

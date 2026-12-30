@@ -39,11 +39,15 @@ namespace LightRaiders
         private Patrol _patrol;
         private Vector3 _patrolOffset;
         private bool _seeksRaiders;
+        private GuardPost? _guard;
         private int _patrolLayer;
         private readonly WayBack<Door> _wayBack = new WayBack<Door>();
         private readonly List<Vector3> _refugeDoors = new List<Vector3>();
 
         public ChoirRank Rank => _rank;
+
+        /// <summary>Server only: brought by a song or a wave, so it spends none of the live budget.</summary>
+        public bool IsReinforcement { get; private set; }
 
         /// <summary>A unit that nobody assigned is a group of its own.</summary>
         public ChoirGroup Group { get; private set; } = new ChoirGroup();
@@ -54,28 +58,51 @@ namespace LightRaiders
         /// <summary>Whether this peer is drawing it appear.</summary>
         public bool IsGlowing => _manifestGlow.gameObject.activeSelf;
 
+        /// <summary>
+        /// Server only: where the unit is as the Surface sees it. From inside an interior, that is the outer side of
+        /// the door it came in by: interiors lie far off the map.
+        /// </summary>
+        public Vector3 SurfacePosition =>
+            LayerMember.ServerLayerOf(this) != LayerMember.Surface && _wayBack.TryPeek(out Door back)
+                && back.Linked.LayerId == LayerMember.Surface
+                ? back.Linked.transform.position
+                : transform.position;
+
         public void SetRank(ChoirRank rank) => _rank = rank;
 
         /// <summary>
         /// Call before the unit is spawned. The members of a group share <paramref name="patrol"/>, and
         /// <paramref name="patrolOffset"/> is this one's place in it. Without a patrol the unit stands still until
         /// it notices someone. One that seeks Raiders heads for the nearest in its Layer instead, noticed or not, and
-        /// patrols when there is none.
+        /// patrols when there is none. With a <paramref name="guard"/> it does neither until that runs out: it walks
+        /// there and waits.
         /// </summary>
-        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default, bool seeksRaiders = false)
+        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default,
+            bool seeksRaiders = false, GuardPost? guard = null)
         {
             Group = group;
             _patrol = patrol;
             _patrolOffset = patrolOffset;
             _seeksRaiders = seeksRaiders;
+            _guard = guard;
         }
 
         /// <summary>Call before the unit is spawned, for it to appear in a glow that everyone can see.</summary>
         public void ServerManifest() => _manifests = true;
 
+        /// <summary>Call before the unit is spawned, for it to stay outside the Director's budget.</summary>
+        public void ServerMarkReinforcement() => IsReinforcement = true;
+
         /// <summary>One tick of what the unit does while it hunts nobody. A unit that a hunt led out of its route's Layer goes back the way it came.</summary>
         public void PatrolStep(NavMeshWalker walker)
         {
+            // In another Layer it first has to find its way back, as below.
+            if (_guard is GuardPost post && base.TimeManager.Tick < post.UntilTick && LayerMember.ServerLayerOf(this) == _patrolLayer)
+            {
+                walker.StepToward(new Vector3(post.X, transform.position.y, post.Z) + _patrolOffset);
+                return;
+            }
+
             if (_seeksRaiders && TryFindNearestRaider(out Vector3 raider))
             {
                 walker.StepToward(raider + _patrolOffset);
@@ -132,8 +159,10 @@ namespace LightRaiders
         private void TakeDoor(NavMeshWalker walker, Door door)
         {
             Door destination = door.Linked;
-            // With every slot taken, the unit waits at the door.
-            if (!destination.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(_rank), BodyHeight, base.NetworkObject, out Vector3 arrival))
+            // With every slot taken, the unit waits at the door. A Throne does not: a Raider who stands still must not
+            // keep it out, and it blocks nobody.
+            bool isFree = destination.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(_rank), BodyHeight, base.NetworkObject, out Vector3 arrival);
+            if (!isFree && _rank != ChoirRank.Throne)
                 return;
 
             transform.SetPositionAndRotation(arrival, Quaternion.LookRotation(destination.transform.forward, Vector3.up));
@@ -161,6 +190,8 @@ namespace LightRaiders
             // Pooled instances are reused.
             _wayBack.Clear();
             _manifests = false;
+            _guard = null;
+            IsReinforcement = false;
         }
 
         private void Update()
@@ -176,7 +207,8 @@ namespace LightRaiders
 
         private void OnDied()
         {
-            if (base.NetworkManager.TryGetComponent(out EscalationDirector director))
+            // A reinforcement's points were never spent, so there are none to hold back.
+            if (!IsReinforcement && base.NetworkManager.TryGetComponent(out EscalationDirector director))
                 director.ServerUnitDied(_rank);
             if (RemnantRules.Drops(_rank, _random))
                 DropRemnant();

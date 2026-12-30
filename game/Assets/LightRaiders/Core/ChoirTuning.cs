@@ -16,6 +16,13 @@ namespace LightRaiders.Core
         public const double BudgetPerExtraRaider = 0.5;
         public const int MaxSquadSize = 3;
         public const int UnitCap = 45;
+        /// <summary>The share of the live budget that an Exfil call sends to the site.</summary>
+        public const double ExfilWaveBudgetShare = 0.5;
+        /* The PRD fixes neither of these two. */
+        /// <summary>Over how many of the manifest points nearest to a place the groups sent there are spread.</summary>
+        public const int ReinforcementSites = 3;
+        /// <summary>How far from the site the groups of a wave after the first one wait.</summary>
+        public const float ExfilWaveSpreadMeters = 4f;
 
         /// <summary>How long a unit glows before it can move or attack.</summary>
         public const double ManifestSeconds = 1.5;
@@ -41,8 +48,8 @@ namespace LightRaiders.Core
         /// <summary>How far a hunter stays from the door of a Raider it may not follow.</summary>
         public const float RefugeMeters = 15f;
 
-        /// <summary>Half the width of a unit's graybox body: the room it needs on the far side of a door.</summary>
-        public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion ? 1f : 0.5f;
+        /// <summary>The room a unit needs on the far side of a door: about half the width of its graybox body.</summary>
+        public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion || rank == ChoirRank.Throne ? 1f : 0.5f;
 
         /// <summary>Rises evenly from none at the start of a raid.</summary>
         public static double SeekingShare(float escalation) => MaxSeekingShare * escalation / MaxEscalation;
