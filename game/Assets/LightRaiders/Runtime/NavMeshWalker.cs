@@ -14,6 +14,8 @@ namespace LightRaiders
         /// <summary>How far from walkable ground a unit or its destination may be, as beside a wall.</summary>
         private const float SnapMeters = 2f;
 
+        private const float ArrivedMeters = 0.01f;
+
         private readonly Transform _unit;
         private readonly float _metersPerTick;
         private readonly NavMeshPath _path = new NavMeshPath();
@@ -32,6 +34,11 @@ namespace LightRaiders
         /// <returns>Whether the unit is as close to the destination as walking gets it.</returns>
         public bool StepToward(Vector3 destination)
         {
+            Vector3 toDestination = destination - _unit.position;
+            toDestination.y = 0f;
+            if (toDestination.sqrMagnitude < ArrivedMeters * ArrivedMeters)
+                return true;
+
             bool isPathCurrent = _corners != null && (destination - _destination).sqrMagnitude <= RepathMeters * RepathMeters;
             if (!isPathCurrent && !TryFindPath(destination))
                 return false;

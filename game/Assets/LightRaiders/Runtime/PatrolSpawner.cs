@@ -36,6 +36,7 @@ namespace LightRaiders
         private void SpawnGroup(PatrolRoute route)
         {
             ChoirGroup group = new ChoirGroup();
+            Patrol patrol = new Patrol(route);
             LayerInfo layer = route.GetComponentInParent<LayerInfo>();
 
             for (int i = 0; i < _unitsPerRoute; i++)
@@ -43,7 +44,7 @@ namespace LightRaiders
                 Vector3 offset = Vector3.right * ((i - (_unitsPerRoute - 1) * 0.5f) * SpacingMeters);
                 NetworkObject unit = NetworkManager.GetPooledInstantiated(
                     _prefab, route.WaypointAt(0) + offset, Quaternion.identity, true);
-                unit.GetComponent<ChoirUnit>().ServerAssign(group, route, offset);
+                unit.GetComponent<ChoirUnit>().ServerAssign(group, patrol, offset);
                 LayerMember.StampBeforeSpawn(unit, layer != null ? layer.LayerId : LayerMember.Surface);
                 NetworkManager.ServerManager.Spawn(unit);
             }

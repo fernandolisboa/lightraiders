@@ -30,7 +30,7 @@ namespace LightRaiders.Tests
             CreateBox("Wall", new Vector3(3f, 1f, 0f), new Vector3(1f, 2f, 4f));
             MakeWalkable(server);
             Vector3[] loop = { Vector3.zero, new Vector3(6f, 0f, 0f), new Vector3(3f, 0f, 5f), Vector3.zero };
-            Power power = SpawnPower(server, loop[0], new ChoirGroup(), CreateRoute(loop.Take(3).ToArray()));
+            Power power = SpawnPower(server, loop[0], new ChoirGroup(), new Patrol(CreateRoute(loop.Take(3).ToArray())));
 
             NetworkManager[] clients = { first.Client, second.Client };
             foreach (NetworkManager client in clients)
@@ -40,7 +40,7 @@ namespace LightRaiders.Tests
             // A slow frame can hold several ticks, so what is sampled here may lie a few steps apart.
             const float tolerance = 1f;
             int[] visited = new int[views.Length];
-            List<Vector3> trail = new List<Vector3> { power.transform.position };
+            List<Vector3> trail = new List<Vector3> { loop[0], power.transform.position };
             yield return _harness.WaitUntil(() =>
             {
                 Vector3 position = power.transform.position;
@@ -86,6 +86,28 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => powers.All(power => power.transform.position.z > 5f), "The group never walked its route.");
             Assert.That(NetworkSessionHarness.PlanarDistance(powers[0].transform.position, powers[1].transform.position),
                 Is.EqualTo(PatrolSpawner.SpacingMeters).Within(0.3f), "The group did not walk side by side.");
+        }
+
+        [UnityTest]
+        public IEnumerator Patrol_AMemberWhoFellBehind_HeadsForTheGroupsWaypoint()
+        {
+            NetworkManager server = StartServer(new Vector3(-30f, 1f, -30f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            MakeWalkable(server);
+
+            ChoirGroup group = new ChoirGroup();
+            Patrol patrol = new Patrol(CreateRoute(Vector3.zero, new Vector3(0f, 0f, 10f), new Vector3(10f, 0f, 10f)));
+            SpawnPower(server, Vector3.zero, group, patrol);
+            Power straggler = SpawnPower(server, new Vector3(6f, 0f, 0f), group, patrol);
+
+            float closestToTheFirst = float.PositiveInfinity;
+            yield return _harness.WaitUntil(() =>
+            {
+                closestToTheFirst = Mathf.Min(closestToTheFirst, NetworkSessionHarness.PlanarDistance(straggler.transform.position, Vector3.zero));
+                return straggler.transform.position.z > 5f;
+            }, "The straggler never followed its group.");
+            Assert.That(closestToTheFirst, Is.GreaterThan(4f), "The straggler went to a waypoint the group had already passed.");
         }
 
         [UnityTest]
@@ -197,7 +219,7 @@ namespace LightRaiders.Tests
             MakeWalkable(server);
             Vector3 end = new Vector3(-6f, 0f, 0f);
 
-            Power power = SpawnPower(server, Vector3.zero, new ChoirGroup(), CreateRoute(Vector3.zero, end));
+            Power power = SpawnPower(server, Vector3.zero, new ChoirGroup(), new Patrol(CreateRoute(Vector3.zero, end)));
             yield return ExpectAttack(power, "The Power never hunted the Raider.");
             Assert.That(power.transform.position.z, Is.GreaterThan(3f), "The hunt never led it off its route.");
 
@@ -233,8 +255,8 @@ namespace LightRaiders.Tests
             return route.AddComponent<PatrolRoute>();
         }
 
-        private Power SpawnPower(NetworkManager server, Vector3 position, ChoirGroup group, PatrolRoute route = null)
-            => Spawn(server, PowerPrefabPath, position, nob => nob.GetComponent<ChoirUnit>().ServerAssign(group, route)).GetComponent<Power>();
+        private Power SpawnPower(NetworkManager server, Vector3 position, ChoirGroup group, Patrol patrol = null)
+            => Spawn(server, PowerPrefabPath, position, nob => nob.GetComponent<ChoirUnit>().ServerAssign(group, patrol)).GetComponent<Power>();
 
         /// <summary>Pulls the trigger until a shot leaves, and waits until every shot has landed.</summary>
         private IEnumerator FireOnce(NetworkManager server, RaiderHandle raider, Vector3 aim)

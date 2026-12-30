@@ -19,9 +19,8 @@ namespace LightRaiders
         private Health _health;
         private System.Random _random;
 
-        private PatrolRoute _route;
-        private Vector3 _routeOffset;
-        private int _waypoint;
+        private Patrol _patrol;
+        private Vector3 _patrolOffset;
 
         public ChoirRank Rank => _rank;
 
@@ -31,22 +30,18 @@ namespace LightRaiders
         public void SetRank(ChoirRank rank) => _rank = rank;
 
         /// <summary>
-        /// Call before the unit is spawned. <paramref name="routeOffset"/> is its place in the group, kept along
-        /// the whole route. Without a route it stands still until it notices someone.
+        /// Call before the unit is spawned. The members of a group share <paramref name="patrol"/>, and
+        /// <paramref name="patrolOffset"/> is this one's place in it. Without a patrol the unit stands still until
+        /// it notices someone.
         /// </summary>
-        public void ServerAssign(ChoirGroup group, PatrolRoute route = null, Vector3 routeOffset = default)
+        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default)
         {
             Group = group;
-            _route = route;
-            _routeOffset = routeOffset;
-            _waypoint = 0;
+            _patrol = patrol;
+            _patrolOffset = patrolOffset;
         }
 
-        public void PatrolStep(NavMeshWalker walker)
-        {
-            if (_route != null && walker.StepToward(_route.WaypointAt(_waypoint) + _routeOffset))
-                _waypoint = (_waypoint + 1) % _route.WaypointCount;
-        }
+        public void PatrolStep(NavMeshWalker walker) => _patrol?.Step(walker, _patrolOffset);
 
         public override void OnStartServer()
         {

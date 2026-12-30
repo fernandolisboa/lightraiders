@@ -170,8 +170,9 @@ namespace LightRaiders.Editor
                 targetPosts[i] = targetPost.transform;
             }
 
-            // Around the middle of the arena, in and out between the obstacles.
-            patrolRoute = CreatePatrolRoute(arena.transform, new Vector2(8f, 8f), new Vector2(6f, -7f), new Vector2(-4f, -4f), new Vector2(-9f, 3f));
+            /* Around the middle of the arena, in and out between the obstacles. It begins out of sight of the
+             * first Raider's spawn. */
+            patrolRoute = CreatePatrolRoute(arena.transform, new Vector2(-4f, -4f), new Vector2(-9f, 3f), new Vector2(8f, 8f), new Vector2(6f, -7f));
 
             return spawnPoints;
         }

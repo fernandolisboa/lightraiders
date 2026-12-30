@@ -270,7 +270,7 @@ namespace LightRaiders.Editor
         }
 
         /// <summary>A PostSpawner for one fixture type (Exfil sites, Hatches) on the session object.</summary>
-        internal static void BuildPostSpawner(NetworkManager networkManager, string prefabPath, Transform[] posts)
+        private static void BuildPostSpawner(NetworkManager networkManager, string prefabPath, Transform[] posts)
         {
             NetworkObject prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(prefabPath);
             if (prefab == null)
