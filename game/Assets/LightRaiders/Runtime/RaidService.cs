@@ -50,6 +50,9 @@ namespace LightRaiders
         /// <summary>Raiders in play or waiting to respawn.</summary>
         public int Raiders => _raid.Raiders;
 
+        /// <summary>A Herald sang to the end (#60).</summary>
+        public void ServerFinishSong() => _raid.FinishSong();
+
         public void SetNetworkManager(NetworkManager networkManager)
         {
             _networkManager = networkManager;

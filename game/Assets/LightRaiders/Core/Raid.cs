@@ -62,6 +62,9 @@ namespace LightRaiders.Core
             return new RaidTick(false, TakeUnlocked());
         }
 
+        /// <summary>A Herald finished a song. Does nothing while no raid is in progress.</summary>
+        public void FinishSong() => _escalation?.FinishSong();
+
         /// <summary>Does nothing while no raid is in progress.</summary>
         public void DebugJump() => _escalation?.DebugJump();
 

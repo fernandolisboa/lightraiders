@@ -146,5 +146,18 @@ namespace LightRaiders.Tests
 
             Assert.That(raid.Escalation, Is.EqualTo(0f));
         }
+
+        [Test]
+        public void AFinishedSong_RaisesTheEscalationOfTheRaidByFive()
+        {
+            var raid = new Raid();
+            raid.FinishSong();
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+            Assert.That(raid.Escalation, Is.EqualTo(0f), "a song before the raid counts for nothing");
+
+            raid.FinishSong();
+
+            Assert.That(raid.Escalation, Is.EqualTo(5f));
+        }
     }
 }

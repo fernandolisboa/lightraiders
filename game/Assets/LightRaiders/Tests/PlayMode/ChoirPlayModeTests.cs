@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using FishNet.Managing;
 using FishNet.Object;
 using NUnit.Framework;
@@ -137,6 +138,30 @@ namespace LightRaiders.Tests
             Physics.SyncTransforms();
             return box;
         }
+
+        /// <summary>Has the director populate from these points, its groups patrolling the route that starts at <paramref name="patrolStart"/>.</summary>
+        protected EscalationDirector AddDirector(NetworkManager server, Vector3 patrolStart, string[] prefabPaths, params Vector3[] positions)
+        {
+            PatrolRoute route = CreateRoute(patrolStart, patrolStart + new Vector3(0f, 0f, 20f));
+            ManifestPoint[] points = positions.Select(position =>
+            {
+                GameObject point = new GameObject("TestManifestPoint");
+                _sceneObjects.Add(point);
+                point.transform.position = position;
+                point.AddComponent<LayerInfo>();
+                ManifestPoint manifestPoint = point.AddComponent<ManifestPoint>();
+                manifestPoint.Configure(route);
+                return manifestPoint;
+            }).ToArray();
+
+            EscalationDirector director = server.gameObject.AddComponent<EscalationDirector>();
+            director.Configure(prefabPaths.Select(LoadPrefab).ToArray(), points);
+            director.SetNetworkManager(server);
+            return director;
+        }
+
+        protected static List<ChoirUnit> Units(NetworkManager server) =>
+            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
 
         /// <summary>Puts every box made so far under one map root, and builds its NavMesh as a started server does.</summary>
         protected void MakeWalkable(NetworkManager server)
