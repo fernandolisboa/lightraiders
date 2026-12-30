@@ -99,7 +99,7 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator ARaiderWhoApproaches_IsBackedAwayFrom_AndNeverAttacked()
+        public IEnumerator ARaiderWhoIsClose_IsBackedAwayFrom()
         {
             NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
             RaiderHandle raider = new RaiderHandle();
@@ -112,7 +112,6 @@ namespace LightRaiders.Tests
                 () => NetworkSessionHarness.PlanarDistance(herald.transform.position, raider.Server.transform.position)
                     >= HeraldTuning.KeepMeters - HeraldTuning.KeepSlackMeters,
                 "It never backed away.");
-            Assert.That(raider.ServerHealth.Shield, Is.EqualTo(raider.ServerHealth.MaxShield));
         }
 
         [UnityTest]

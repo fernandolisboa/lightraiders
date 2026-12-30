@@ -66,6 +66,7 @@ namespace LightRaiders
                     Unit.PatrolStep(Walker);
                     break;
                 case HeraldActionKind.Approach:
+                case HeraldActionKind.Reposition:
                     Walker.StepToward(transform.position + toTarget);
                     break;
                 case HeraldActionKind.KeepAway:
@@ -100,8 +101,8 @@ namespace LightRaiders
                 raid.ServerFinishSong();
             if (base.NetworkManager.TryGetComponent(out EscalationDirector director))
             {
-                director.ServerReinforce(ChoirRank.Power, HeraldTuning.SongPowers, transform.position);
-                director.ServerReinforce(ChoirRank.Chorister, HeraldTuning.SongChoristers, transform.position);
+                director.ServerReinforce(ChoirRank.Power, HeraldTuning.SongPowers, Unit.SurfacePosition);
+                director.ServerReinforce(ChoirRank.Chorister, HeraldTuning.SongChoristers, Unit.SurfacePosition);
             }
         }
 

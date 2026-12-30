@@ -1,3 +1,4 @@
+using System;
 using LightRaiders.Core;
 using NUnit.Framework;
 
@@ -113,6 +114,30 @@ namespace LightRaiders.Tests
             brain.Next(1, Raider(0f, 12f));
 
             Assert.That(brain.State, Is.EqualTo(HeraldState.Silent));
+        }
+
+        /// <summary>The Herald walks what it decides to, in the open, around a Raider who stands still.</summary>
+        [Test]
+        public void FromAnySide_ItWorksItsWayOntoTheScreen_AndSings([Range(0, 350, 10)] int bearing)
+        {
+            HeraldBrain brain = NewBrain();
+            float x = 15f * (float)Math.Cos(bearing * Math.PI / 180);
+            float z = 15f * (float)Math.Sin(bearing * Math.PI / 180);
+            const float step = HeraldTuning.SpeedMetersPerSecond / TicksPerSecond;
+
+            for (uint tick = 1; tick <= 10 * TicksPerSecond && brain.State == HeraldState.Silent; tick++)
+            {
+                HeraldAction action = brain.Next(tick, Raider(-x, -z));
+                if (action.Kind != HeraldActionKind.Approach && action.Kind != HeraldActionKind.Reposition)
+                    continue;
+                float length = (float)Math.Sqrt(action.TargetX * action.TargetX + action.TargetZ * action.TargetZ);
+                x += action.TargetX / length * step;
+                z += action.TargetZ / length * step;
+                Assert.That(Math.Sqrt(x * x + z * z), Is.GreaterThan(HeraldTuning.KeepMeters - HeraldTuning.KeepSlackMeters),
+                    "it strayed close enough to back away");
+            }
+
+            Assert.That(brain.State, Is.EqualTo(HeraldState.Singing));
         }
 
         [TestCase(5f)]

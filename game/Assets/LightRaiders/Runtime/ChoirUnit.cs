@@ -57,6 +57,16 @@ namespace LightRaiders
         /// <summary>Whether this peer is drawing it appear.</summary>
         public bool IsGlowing => _manifestGlow.gameObject.activeSelf;
 
+        /// <summary>
+        /// Server only: where the unit is as the Surface sees it. From inside an interior, that is the outer side of
+        /// the door it came in by: interiors lie far off the map.
+        /// </summary>
+        public Vector3 SurfacePosition =>
+            LayerMember.ServerLayerOf(this) != LayerMember.Surface && _wayBack.TryPeek(out Door back)
+                && back.Linked.LayerId == LayerMember.Surface
+                ? back.Linked.transform.position
+                : transform.position;
+
         public void SetRank(ChoirRank rank) => _rank = rank;
 
         /// <summary>
