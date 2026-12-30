@@ -40,7 +40,7 @@ The secrets are `UNITY_SERVICE_ACCOUNT_ID` and `UNITY_SERVICE_ACCOUNT_SECRET`; t
 - **It spends the same monthly minutes**, so only the button starts it. A run is cancelled after 30 minutes, so a hung test cannot spend the month.
 - Unity has no tests-only mode. `playerExporter.export: false` skips the player, a [workaround Unity gave in January 2026](https://discussions.unity.com/t/running-tests-without-builds-in-unity-build-automation/1703652).
 - A run where either suite reports no passed test fails: tests that did not run must not look green.
-- **Not tried yet.** The first run has to confirm the test settings, the shape of `testResults` and the minutes it costs.
+- The [first run](https://github.com/fernandolisboa/lightraiders/actions/runs/52745220033), on 2026-12-30, passed 56 EditMode and 44 PlayMode tests in 9 min 36 s and cost 5.5 minutes.
 - GameCI was the alternative. It activates a Personal license with the Unity login, and cannot answer the verification code that login asks for by email.
 
 ## Repository connection

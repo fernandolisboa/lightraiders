@@ -1,0 +1,150 @@
+using System.Collections.Generic;
+using LightRaiders.Core;
+using NUnit.Framework;
+
+namespace LightRaiders.Tests
+{
+    public sealed class RaidTests
+    {
+        private const double TickSeconds = 1.0 / 30;
+
+        private static Raid RaidInProgress()
+        {
+            var raid = new Raid();
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+            return raid;
+        }
+
+        [Test]
+        public void Escalation_StaysAtZero_UntilARaiderIsInPlay()
+        {
+            var raid = new Raid();
+
+            for (int i = 0; i < 100; i++)
+                raid.Tick(60, inPlay: 0, waiting: 0);
+
+            Assert.That(raid.InProgress, Is.False);
+            Assert.That(raid.Escalation, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Raid_BeginsAtZero_WithTheFirstRaiderInPlay()
+        {
+            var raid = new Raid();
+
+            raid.Tick(60, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.InProgress, Is.True);
+            Assert.That(raid.Escalation, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Escalation_RisesOnSchedule_WhileTheRaidIsInProgress()
+        {
+            Raid raid = RaidInProgress();
+
+            for (int second = 0; second < 6 * 60; second++)
+                raid.Tick(1, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.Escalation, Is.EqualTo(40f).Within(0.001f));
+        }
+
+        [Test]
+        public void Raid_DoesNotReset_WhileItsOnlyRaiderWaitsToRespawn()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(90, inPlay: 1, waiting: 0);
+
+            RaidTick tick = raid.Tick(90, inPlay: 0, waiting: 1);
+
+            Assert.That(tick.Reset, Is.False);
+            Assert.That(raid.Escalation, Is.EqualTo(20f).Within(0.001f));
+        }
+
+        [Test]
+        public void Raid_ResetsOnce_WhenNoRaiderIsLeft()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(90, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.Tick(TickSeconds, inPlay: 0, waiting: 0).Reset, Is.True);
+            Assert.That(raid.InProgress, Is.False);
+            Assert.That(raid.Escalation, Is.EqualTo(0f));
+            Assert.That(raid.Budget, Is.EqualTo(0));
+            Assert.That(raid.Tick(TickSeconds, inPlay: 0, waiting: 0).Reset, Is.False);
+        }
+
+        [Test]
+        public void Rejoin_AfterAReset_StartsANewRaidAtZero()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(90, inPlay: 1, waiting: 0);
+            raid.Tick(TickSeconds, inPlay: 0, waiting: 0);
+
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.InProgress, Is.True);
+            Assert.That(raid.Escalation, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void LateJoiner_EntersTheRaidInProgress()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(90, inPlay: 1, waiting: 0);
+            int soloBudget = raid.Budget;
+
+            RaidTick tick = raid.Tick(TickSeconds, inPlay: 2, waiting: 0);
+
+            Assert.That(tick.Reset, Is.False);
+            Assert.That(raid.Escalation, Is.GreaterThanOrEqualTo(10f));
+            Assert.That(raid.Budget, Is.GreaterThan(soloBudget));
+        }
+
+        [Test]
+        public void EachRank_UnlocksOnce_AndTheStartingRanksNever()
+        {
+            Raid raid = RaidInProgress();
+            var unlocked = new List<ChoirRank>();
+
+            for (int second = 0; second < 20 * 60; second++)
+                unlocked.AddRange(raid.Tick(1, inPlay: 1, waiting: 0).Unlocked);
+
+            Assert.That(unlocked, Is.EqualTo(new[] { ChoirRank.Herald, ChoirRank.Dominion, ChoirRank.Throne }));
+        }
+
+        [Test]
+        public void Ranks_UnlockAgain_InTheNextRaid()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(200, inPlay: 1, waiting: 0);
+            raid.Tick(TickSeconds, inPlay: 0, waiting: 0);
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.Tick(200, inPlay: 1, waiting: 0).Unlocked, Is.EqualTo(new[] { ChoirRank.Herald }));
+        }
+
+        [Test]
+        public void DebugJump_Adds10_AndUnlocksTheRanksItPasses()
+        {
+            Raid raid = RaidInProgress();
+
+            raid.DebugJump();
+            Assert.That(raid.Escalation, Is.EqualTo(10f));
+            raid.DebugJump();
+
+            Assert.That(raid.Tick(TickSeconds, inPlay: 1, waiting: 0).Unlocked, Is.EqualTo(new[] { ChoirRank.Herald }));
+        }
+
+        [Test]
+        public void DebugJump_DoesNothing_WithoutARaid()
+        {
+            var raid = new Raid();
+
+            raid.DebugJump();
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.Escalation, Is.EqualTo(0f));
+        }
+    }
+}
