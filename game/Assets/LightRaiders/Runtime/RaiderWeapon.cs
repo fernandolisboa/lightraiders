@@ -36,6 +36,7 @@ namespace LightRaiders
          * rapid re-fire is blocked. (uint wrap at 30Hz = ~4.5 years of uptime.) */
         private uint _nextAllowedFireTick;
         private uint _cooldownTicks;
+        private ShieldCells _shieldCells;
 
         /// <summary>Single source of truth for cooldown-in-ticks; tests use the same conversion.</summary>
         public static uint CooldownTicks(TimeManager timeManager)
@@ -44,6 +45,7 @@ namespace LightRaiders
         public override void OnStartServer()
         {
             _cooldownTicks = CooldownTicks(base.TimeManager);
+            _shieldCells = GetComponent<ShieldCells>();
         }
 
         /// <summary>
@@ -54,6 +56,10 @@ namespace LightRaiders
         internal void TryFireOnServer(bool firePressed)
         {
             if (!IsServerInitialized || !firePressed)
+                return;
+
+            // Hands are busy while a Shield Cell is in use (#53).
+            if (_shieldCells != null && _shieldCells.IsUsing)
                 return;
 
             uint tick = base.TimeManager.Tick;

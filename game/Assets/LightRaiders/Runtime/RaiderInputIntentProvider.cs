@@ -15,6 +15,7 @@ namespace LightRaiders
         private InputAction _moveAction;
         private InputAction _attackAction;
         private InputAction _interactAction;
+        private InputAction _shieldCellAction;
         private Camera _camera;
 
         public RaiderIntent GetIntent()
@@ -42,6 +43,12 @@ namespace LightRaiders
                 _interactAction.Enable();
             }
 
+            if (_shieldCellAction == null)
+            {
+                _shieldCellAction = _actions.FindAction("Player/UseShieldCell", throwIfNotFound: true);
+                _shieldCellAction.Enable();
+            }
+
             return new RaiderIntent
             {
                 Move = _moveAction.ReadValue<Vector2>(),
@@ -53,6 +60,7 @@ namespace LightRaiders
                 FirePressed = _attackAction.IsPressed(),
                 // Same level semantics as fire; the action's Hold interaction does not gate IsPressed.
                 Interact = _interactAction.IsPressed(),
+                UseShieldCell = _shieldCellAction.IsPressed(),
             };
         }
 
@@ -86,6 +94,7 @@ namespace LightRaiders
             _moveAction?.Disable();
             _attackAction?.Disable();
             _interactAction?.Disable();
+            _shieldCellAction?.Disable();
         }
     }
 }

@@ -10,8 +10,8 @@ namespace LightRaiders
     /// every damageable. Server-authoritative per ADR-0005 - only the server
     /// mutates the bars, through ApplyDamageOnServer; clients read the replicated
     /// SyncVar values. Shield fully depletes before Health, and neither bar
-    /// self-regenerates (nothing here ever raises them - Shield refills are a
-    /// later slice's Shield Cell). Death is signalled, not enacted: the owner of
+    /// self-regenerates: the Shield rises only through a Shield Cell
+    /// (ServerRefillShield) and Health never does. Death is signalled, not enacted: the owner of
     /// the damageable decides what zero Health means (a target respawns, a Raider
     /// drops a loot bag in #18).
     /// </summary>
@@ -60,6 +60,13 @@ namespace LightRaiders
              * replicate to clients as the SyncVars' initial state. */
             _shield.Value = MaxShield;
             _health.Value = MaxHealth;
+        }
+
+        /// <summary>Server: restores the full Shield of a living target; Health is untouched.</summary>
+        public void ServerRefillShield()
+        {
+            if (IsServerInitialized && IsAlive)
+                _shield.Value = MaxShield;
         }
 
         /// <summary>

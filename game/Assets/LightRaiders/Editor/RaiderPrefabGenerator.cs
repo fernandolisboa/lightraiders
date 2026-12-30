@@ -53,6 +53,9 @@ namespace LightRaiders.Editor
              * raid, a replicated count until the Phase 4 inventory. */
             root.AddComponent<HatchKeys>();
 
+            // Shield Cell placeholder (#53): four per Raider until the Phase 4 inventory.
+            root.AddComponent<ShieldCells>();
+
             /* Smoothed graphical child (#32): under CSP the root moves only on ticks
              * (30Hz) and reconcile writes it directly, so anything rendered straight
              * off the root steps and snaps. Visual and AimIndicator hang off this
