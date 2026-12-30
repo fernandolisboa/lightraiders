@@ -99,6 +99,20 @@ namespace LightRaiders
             return _nextCorner >= _corners.Length;
         }
 
+        /// <summary>Moves the unit off its path, unless that would take it off walkable ground.</summary>
+        public void MoveStraight(Vector3 offset)
+        {
+            if (!NavMesh.SamplePosition(_unit.position, out NavMeshHit from, SnapMeters, NavMesh.AllAreas)
+                || NavMesh.Raycast(from.position, from.position + offset, out _, NavMesh.AllAreas))
+                return;
+
+            _unit.position += offset;
+            // Keep the path while its next corner is still in a straight line; else plan again, never across a wall.
+            if (_corners != null && _nextCorner < _corners.Length
+                && NavMesh.Raycast(from.position + offset, _corners[_nextCorner], out _, NavMesh.AllAreas))
+                _corners = null;
+        }
+
         private Vector3 FindClearPoint(IReadOnlyList<Vector3> threats, float meters)
         {
             Vector3 best = default;

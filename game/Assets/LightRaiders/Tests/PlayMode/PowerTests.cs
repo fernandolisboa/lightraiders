@@ -7,9 +7,6 @@ using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 namespace LightRaiders.Tests
 {
@@ -19,41 +16,13 @@ namespace LightRaiders.Tests
     /// (PowerBrainTests); these cover what the core cannot see: perception, the bolt, replication and bodies.
     /// Damage to Raiders always comes from a real bolt.
     /// </summary>
-    [TestFixture]
-    public partial class PowerTests
+    public partial class PowerTests : ChoirPlayModeTests
     {
         /* Duplicated from SessionAssetPaths (same rule as NetworkSessionHarness):
          * this assembly cannot reference the editor-only LightRaiders.Editor asmdef. */
         private const string PowerPrefabPath = "Assets/LightRaiders/Prefabs/Power.prefab";
         private const string DummyTargetPrefabPath = "Assets/LightRaiders/Prefabs/DummyTarget.prefab";
         private const int OtherLayer = 5;
-
-        private NetworkSessionHarness _harness;
-        private List<GameObject> _sceneObjects;
-
-        [SetUp]
-        public void SetUp()
-        {
-            _harness = new NetworkSessionHarness();
-            _sceneObjects = new List<GameObject>();
-            // Top of the floor sits at y=0.
-            CreateBox("TestFloor", new Vector3(0f, -0.5f, 0f), new Vector3(80f, 1f, 80f));
-        }
-
-        [UnityTearDown]
-        public IEnumerator TearDown()
-        {
-            yield return _harness.Teardown();
-
-            foreach (GameObject sceneObject in _sceneObjects)
-            {
-                if (sceneObject != null)
-                    Object.Destroy(sceneObject);
-            }
-
-            _sceneObjects.Clear();
-            yield return null;
-        }
 
         [UnityTest]
         public IEnumerator Bolt_HitsARaiderWhoStandsStill()
@@ -364,102 +333,8 @@ namespace LightRaiders.Tests
 
         // ----- helpers -----
 
-        /// <summary>Handles for a settled, neutral Raider owned by one client, resolved on every view.</summary>
-        private sealed class RaiderHandle
-        {
-            public NetworkManager Client;
-            public NetworkObject Owned;         // the client's owned Raider instance
-            public NetworkObject Server;        // the server-view instance
-            public Health ServerHealth;         // the server-view Health (server truth)
-            public ScriptedRaiderIntentProvider Scripted;
-        }
-
-        /// <summary>Starts a server whose PlayerSpawner assigns the given spawn points in connection order.</summary>
-        private NetworkManager StartServer(params Vector3[] spawnPositions)
-        {
-            Transform[] spawns = new Transform[spawnPositions.Length];
-            for (int i = 0; i < spawnPositions.Length; i++)
-            {
-                GameObject go = new GameObject("TestSpawn" + i);
-                go.transform.position = spawnPositions[i];
-                _sceneObjects.Add(go);
-                spawns[i] = go.transform;
-            }
-
-            NetworkManager server = _harness.CreateNetworkManager(withSpawner: true, spawns: spawns);
-            server.ServerManager.StartConnection();
-            // The Started flag is polled by the first AddNeutralRaider; a bare start here would race the first client's connect.
-            return server;
-        }
-
-        /// <summary>
-        /// Connects one client, waits until the server holds <paramref
-        /// name="expectedServerRaiderCount"/> Raiders (so PlayerSpawner's
-        /// connection-order spawn assignment is deterministic), injects a neutral
-        /// scripted provider, settles the server capsule onto the floor, and resolves
-        /// the handle across views. Callers invoke this sequentially with increasing
-        /// counts, exactly like the RaiderFireTests two-client pattern.
-        /// </summary>
-        private IEnumerator AddNeutralRaider(NetworkManager server, int expectedServerRaiderCount, RaiderHandle handle)
-        {
-            yield return _harness.WaitUntil(() => server.ServerManager.Started, "Server did not start.");
-
-            handle.Client = _harness.CreateNetworkManager(withSpawner: false);
-            handle.Client.ClientManager.StartConnection();
-
-            yield return _harness.WaitUntil(
-                () => NetworkSessionHarness.CountRaiders(server.ServerManager.Objects.Spawned) == expectedServerRaiderCount,
-                "Server never saw " + expectedServerRaiderCount + " Raider(s).");
-            yield return _harness.WaitUntil(
-                () => NetworkSessionHarness.FindOwnedRaider(handle.Client) != null,
-                "Client never saw its owned Raider.");
-
-            handle.Owned = NetworkSessionHarness.FindOwnedRaider(handle.Client);
-            handle.Server = NetworkSessionHarness.FindOnView(server.ServerManager.Objects.Spawned, handle.Owned.ObjectId);
-            Assert.IsNotNull(handle.Server, "Server view has no instance for the client-owned Raider.");
-            handle.ServerHealth = handle.Server.GetComponent<Health>();
-            Assert.IsNotNull(handle.ServerHealth, "The Raider carries no Health.");
-
-            // Neutral provider before anything else, so the owned Raider never polls real hardware input.
-            handle.Scripted = new ScriptedRaiderIntentProvider();
-            handle.Owned.GetComponent<RaiderMovement>().SetIntentProvider(handle.Scripted);
-
-            yield return _harness.SettleServerRaider(handle.Server);
-        }
-
         private Power SpawnPower(NetworkManager server, Vector3 position)
             => Spawn(server, PowerPrefabPath, position).GetComponent<Power>();
-
-        private static NetworkObject Spawn(NetworkManager server, string prefabPath, Vector3 position, System.Action<NetworkObject> beforeSpawn = null)
-        {
-            NetworkObject nob = server.GetPooledInstantiated(LoadPrefab(prefabPath), position, Quaternion.identity, true);
-            beforeSpawn?.Invoke(nob);
-            server.ServerManager.Spawn(nob);
-            return nob;
-        }
-
-        private static NetworkObject LoadPrefab(string prefabPath)
-        {
-            NetworkObject prefab = null;
-#if UNITY_EDITOR
-            prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(prefabPath);
-#endif
-            if (prefab == null)
-                Assert.Fail(prefabPath + " missing - run 'Light Raiders > Generate Session Assets' or the documented -executeMethod first.");
-            return prefab;
-        }
-
-        private GameObject CreateBox(string name, Vector3 position, Vector3 scale)
-        {
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = name;
-            box.transform.position = position;
-            box.transform.localScale = scale;
-            _sceneObjects.Add(box);
-            // Raycasts see a moved collider only after a sync.
-            Physics.SyncTransforms();
-            return box;
-        }
 
         /* Both rely on the start tick, 0 until the first wind-up, so an attack that comes and goes between two
          * polls still counts. */

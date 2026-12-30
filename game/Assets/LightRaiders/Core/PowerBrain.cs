@@ -56,19 +56,16 @@ namespace LightRaiders.Core
     public sealed class PowerBrain
     {
         private readonly Hunter _hunter;
-        private readonly uint _windUpTicks;
-        private readonly uint _attackPeriodTicks;
-        private uint _nextAttackTick;
+        private readonly AttackCycle _attack;
 
         public PowerBrain(int ticksPerSecond, ChoirGroup group)
         {
             _hunter = new Hunter(group, ticksPerSecond, CanAttack);
-            _windUpTicks = WindUpTicks(ticksPerSecond);
-            _attackPeriodTicks = Ticks.FromSeconds(PowerTuning.AttackPeriodSeconds, ticksPerSecond);
+            _attack = new AttackCycle(ticksPerSecond, PowerTuning.WindUpSeconds, PowerTuning.AttackPeriodSeconds);
         }
 
-        public PowerState State { get; private set; }
-        public uint StateStartTick { get; private set; }
+        public PowerState State => _attack.IsWindingUp ? PowerState.WindingUp : PowerState.Ready;
+        public uint StateStartTick => _attack.StateStartTick;
 
         /// <summary>What a <see cref="PowerActionKind.Retreat"/> moves away from.</summary>
         public IReadOnlyList<PerceivedRaider> Refuges => _hunter.Refuges;
@@ -79,14 +76,8 @@ namespace LightRaiders.Core
         {
             _hunter.Notice(tick, raiders);
 
-            if (State == PowerState.WindingUp)
-            {
-                if (tick - StateStartTick < _windUpTicks)
-                    return default;
-
-                Enter(PowerState.Ready, tick);
-                return new PowerAction(PowerActionKind.CastBolt);
-            }
+            if (_attack.IsWindingUp)
+                return _attack.TryFinish(tick) ? new PowerAction(PowerActionKind.CastBolt) : default;
 
             if (!_hunter.TryPickTarget(tick, raiders, out PerceivedRaider target, out bool canAttack))
             {
@@ -99,12 +90,8 @@ namespace LightRaiders.Core
                 return new PowerAction(PowerActionKind.Follow, target);
             if (!canAttack)
                 return new PowerAction(PowerActionKind.Approach, target);
-            if (tick < _nextAttackTick)
-                return default;
 
-            _nextAttackTick = tick + _attackPeriodTicks;
-            Enter(PowerState.WindingUp, tick);
-            return new PowerAction(PowerActionKind.BeginWindUp, target);
+            return _attack.TryBegin(tick) ? new PowerAction(PowerActionKind.BeginWindUp, target) : default;
         }
 
         /// <summary>Call when the unit is gone.</summary>
@@ -112,11 +99,5 @@ namespace LightRaiders.Core
 
         private static bool CanAttack(PerceivedRaider raider) =>
             raider.InLineOfSight && raider.HasUnitOnScreen && raider.IsWithin(PowerTuning.RangeMeters);
-
-        private void Enter(PowerState state, uint tick)
-        {
-            State = state;
-            StateStartTick = tick;
-        }
     }
 }

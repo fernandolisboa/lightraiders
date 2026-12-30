@@ -231,30 +231,6 @@ namespace LightRaiders.Tests
 
         // ----- helpers -----
 
-        /// <summary>Puts every box made so far under one map root, and builds its NavMesh as a started server does.</summary>
-        private void MakeWalkable(NetworkManager server)
-        {
-            GameObject map = new GameObject("TestMap");
-            foreach (GameObject sceneObject in _sceneObjects)
-                sceneObject.transform.SetParent(map.transform);
-            _sceneObjects.Add(map);
-            map.AddComponent<ChoirNavMesh>().SetNetworkManager(server);
-        }
-
-        private PatrolRoute CreateRoute(params Vector3[] waypoints)
-        {
-            GameObject route = new GameObject("TestRoute");
-            _sceneObjects.Add(route);
-            foreach (Vector3 waypoint in waypoints)
-            {
-                Transform child = new GameObject("Waypoint").transform;
-                child.SetParent(route.transform);
-                child.position = waypoint;
-            }
-
-            return route.AddComponent<PatrolRoute>();
-        }
-
         private Power SpawnPower(NetworkManager server, Vector3 position, ChoirGroup group, Patrol patrol = null)
             => Spawn(server, PowerPrefabPath, position, nob => nob.GetComponent<ChoirUnit>().ServerAssign(group, patrol)).GetComponent<Power>();
 
