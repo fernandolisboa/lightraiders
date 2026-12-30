@@ -66,21 +66,27 @@ namespace LightRaiders.Core
 
         private readonly Random _random;
         private readonly uint _replacementTicks;
+        private readonly uint _periodTicks;
         private readonly IReadOnlyCollection<ChoirRank> _availableRanks;
         private readonly IReadOnlyList<ManifestSite> _sites;
         private readonly Queue<(uint BackAtTick, int Points)> _withheld = new Queue<(uint, int)>();
         private (ChoirRank Rank, int Count)? _next;
+        private uint _nextGroupTick;
 
         /// <param name="availableRanks">Those the caller can spawn. The others are skipped.</param>
         public Director(int ticksPerSecond, Random random, IReadOnlyCollection<ChoirRank> availableRanks, IReadOnlyList<ManifestSite> sites)
         {
             _random = random;
             _replacementTicks = Ticks.FromSeconds(ChoirTuning.ReplacementSeconds, ticksPerSecond);
+            _periodTicks = Ticks.FromSeconds(ChoirTuning.GroupPeriodSeconds, ticksPerSecond);
             _availableRanks = availableRanks;
             _sites = sites;
         }
 
         public static uint ManifestTicks(int ticksPerSecond) => Ticks.FromSeconds(ChoirTuning.ManifestSeconds, ticksPerSecond);
+
+        /// <summary>Whether enough time has passed since the last group. Until then there is no need to ask.</summary>
+        public bool IsDue(uint tick) => tick >= _nextGroupTick;
 
         public void UnitDied(ChoirRank rank, uint tick) => _withheld.Enqueue((tick + _replacementTicks, ChoirTuning.Cost(rank)));
 
@@ -93,7 +99,7 @@ namespace LightRaiders.Core
             manifestation = default;
             while (_withheld.Count > 0 && _withheld.Peek().BackAtTick <= tick)
                 _withheld.Dequeue();
-            if (inPlay.Count == 0)
+            if (inPlay.Count == 0 || !IsDue(tick))
                 return false;
 
             bool isThrone = CanAppear(ChoirRank.Throne, escalation) && !liveUnits.Contains(ChoirRank.Throne);
@@ -111,6 +117,7 @@ namespace LightRaiders.Core
             if (!TryPickSite(rank, escalation, inPlay, out int site, out bool seeksRaiders))
                 return false;
 
+            _nextGroupTick = tick + _periodTicks;
             manifestation = new Manifestation(rank, count, site, seeksRaiders);
             if (!isThrone)
                 _next = null;
@@ -136,7 +143,7 @@ namespace LightRaiders.Core
         {
             site = -1;
             seeksRaiders = false;
-            List<int> open = Enumerable.Range(0, _sites.Count).Where(i => IsOpen(_sites[i].Kind, rank, escalation)).ToList();
+            List<int> open = Enumerable.Range(0, _sites.Count).Where(i => IsOpen(_sites[i], rank, escalation, inPlay)).ToList();
             List<int> candidates = open.Where(i => inPlay.All(raider => !IsOnScreen(_sites[i], raider))).ToList();
             if (candidates.Count == 0)
                 candidates = open.Where(i => inPlay.All(raider => !IsTooClose(_sites[i], raider))).ToList();
@@ -156,13 +163,18 @@ namespace LightRaiders.Core
             return true;
         }
 
-        private static bool IsOpen(LayerKind kind, ChoirRank rank, float escalation)
+        /// <summary>
+        /// The Undercroft opens only while a Raider is in it: units that nobody meets would hold on to their share of
+        /// the budget for the rest of the raid.
+        /// </summary>
+        private static bool IsOpen(ManifestSite site, ChoirRank rank, float escalation, IReadOnlyList<RaiderPosition> inPlay)
         {
-            switch (kind)
+            switch (site.Kind)
             {
                 case LayerKind.Surface: return true;
                 case LayerKind.Undercroft:
-                    return rank == ChoirRank.Chorister && escalation >= ChoirTuning.ChoristerUndercroftEscalation;
+                    return rank == ChoirRank.Chorister && escalation >= ChoirTuning.ChoristerUndercroftEscalation
+                        && inPlay.Any(raider => raider.Layer == site.Layer);
                 default: return false;
             }
         }

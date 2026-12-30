@@ -10,11 +10,13 @@ namespace LightRaiders.Tests
     {
         private const int TicksPerSecond = 30;
         private const uint ReplacementTicks = (uint)(ChoirTuning.ReplacementSeconds * TicksPerSecond);
+        private const uint PeriodTicks = (uint)(ChoirTuning.GroupPeriodSeconds * TicksPerSecond);
         private const int Undercroft = 1;
 
         private static readonly ChoirRank[] AllRanks = (ChoirRank[])Enum.GetValues(typeof(ChoirRank));
         private static readonly ChoirRank[] NoUnits = new ChoirRank[0];
         private static readonly RaiderPosition[] AtTheOrigin = { Surface(0f, 0f) };
+        private static readonly RaiderPosition[] InTheUndercroft = { new RaiderPosition(Undercroft, 0f, 0f) };
         private static readonly ManifestSite[] FarAway = { Site(100f, 0f) };
 
         private static RaiderPosition Surface(float x, float z) => new RaiderPosition(0, x, z);
@@ -36,11 +38,17 @@ namespace LightRaiders.Tests
             IReadOnlyCollection<ChoirRank> available) =>
             Firsts(escalation, raiders, live, available).Select(first => first?.Rank).ToList();
 
-        /// <summary>Lets a director manifest everything it wants to at one moment.</summary>
-        private static void Fill(Director director, uint tick, float escalation, int raiders, List<ChoirRank> live)
+        /// <summary>Lets a director manifest everything it wants to, one period after another.</summary>
+        /// <returns>The first tick at which it may manifest again.</returns>
+        private static uint Fill(Director director, uint tick, float escalation, int raiders, List<ChoirRank> live)
         {
             while (director.TryManifest(tick, escalation, raiders, live, AtTheOrigin, out Manifestation group))
+            {
                 live.AddRange(Enumerable.Repeat(group.Rank, group.Count));
+                tick += PeriodTicks;
+            }
+
+            return tick;
         }
 
         [TestCase(ChoirRank.Chorister, 1, 0f, 4, 6)]
@@ -86,7 +94,7 @@ namespace LightRaiders.Tests
             var live = new List<ChoirRank>();
             int highestCost = 0;
 
-            for (uint tick = 0; tick < 200000; tick += 100)
+            for (uint tick = 0; tick < 200000; tick += PeriodTicks)
             {
                 if (random.Next(4) == 0 && live.Count > 0)
                 {
@@ -95,8 +103,9 @@ namespace LightRaiders.Tests
                     live.RemoveAt(killed);
                 }
 
-                escalation.Advance(100.0 / TicksPerSecond);
-                Fill(director, tick, escalation.Value, raiders, live);
+                escalation.Advance(ChoirTuning.GroupPeriodSeconds);
+                if (director.TryManifest(tick, escalation.Value, raiders, live, AtTheOrigin, out Manifestation group))
+                    live.AddRange(Enumerable.Repeat(group.Rank, group.Count));
 
                 int cost = live.Sum(ChoirTuning.Cost);
                 Assert.That(cost, Is.LessThanOrEqualTo(LiveBudget.Points(escalation.Value, raiders)));
@@ -124,17 +133,28 @@ namespace LightRaiders.Tests
             var powers = new[] { ChoirRank.Power };
             Director director = NewDirector(1, powers, FarAway);
             var live = new List<ChoirRank>();
-            Fill(director, 0, 0f, 1, live);
+            uint died = Fill(director, 0, 0f, 1, live);
             Assert.That(live.Count, Is.EqualTo(2), "six points buy two Powers");
 
             live.Clear();
-            director.UnitDied(ChoirRank.Power, 100);
-            director.UnitDied(ChoirRank.Power, 100);
+            director.UnitDied(ChoirRank.Power, died);
+            director.UnitDied(ChoirRank.Power, died);
 
-            Fill(director, 100 + ReplacementTicks - 1, 0f, 1, live);
+            Fill(director, died + ReplacementTicks - 1, 0f, 1, live);
             Assert.That(live, Is.Empty, "a kill must buy a pause");
-            Fill(director, 100 + ReplacementTicks, 0f, 1, live);
+            Fill(director, died + ReplacementTicks, 0f, 1, live);
             Assert.That(live.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Groups_ArriveOneAtATime_HoweverMuchBudgetIsFree()
+        {
+            Director director = NewDirector(1, AllRanks, FarAway);
+
+            Assert.That(director.TryManifest(5, 60f, 3, NoUnits, AtTheOrigin, out _), Is.True, "the first one does not wait");
+            Assert.That(director.IsDue(5 + PeriodTicks - 1), Is.False);
+            Assert.That(director.TryManifest(5 + PeriodTicks - 1, 60f, 3, NoUnits, AtTheOrigin, out _), Is.False);
+            Assert.That(director.TryManifest(5 + PeriodTicks, 60f, 3, NoUnits, AtTheOrigin, out _), Is.True);
         }
 
         [Test]
@@ -143,8 +163,9 @@ namespace LightRaiders.Tests
             // The budget grows a point at a time, so a rank that costs ten is never affordable by chance.
             var live = new List<ChoirRank>();
             Director director = NewDirector(1, new[] { ChoirRank.Power, ChoirRank.Dominion }, FarAway);
+            uint tick = 0;
             for (float escalation = 0f; escalation <= 100f; escalation += 0.5f)
-                Fill(director, 0, escalation, 1, live);
+                tick = Fill(director, tick, escalation, 1, live);
 
             Assert.That(live, Has.Member(ChoirRank.Dominion));
             Assert.That(live.Count(rank => rank == ChoirRank.Power), Is.GreaterThan(2));
@@ -214,9 +235,9 @@ namespace LightRaiders.Tests
                 Director director = NewDirector(7, AllRanks, Site(100f, 0f), Site(-100f, 0f), Site(0f, 100f));
                 var live = new List<ChoirRank>();
                 var groups = new List<Manifestation>();
-                for (uint tick = 0; tick < 100; tick++)
+                for (uint step = 0; step < 100; step++)
                 {
-                    if (!director.TryManifest(tick, tick, 3, live, AtTheOrigin, out Manifestation group))
+                    if (!director.TryManifest(step * PeriodTicks, step, 3, live, AtTheOrigin, out Manifestation group))
                         continue;
                     groups.Add(group);
                     live.AddRange(Enumerable.Repeat(group.Rank, group.Count));
@@ -273,9 +294,7 @@ namespace LightRaiders.Tests
         [Test]
         public void ARaider_CoversOnlySitesOfTheirOwnLayer()
         {
-            RaiderPosition[] below = { new RaiderPosition(Undercroft, 0f, 0f) };
-
-            Assert.That(Firsts(0f, 1, NoUnits, AllRanks, new[] { Site(0f, 0f) }, below), Has.No.Member(null));
+            Assert.That(Firsts(0f, 1, NoUnits, AllRanks, new[] { Site(0f, 0f) }, InTheUndercroft), Has.No.Member(null));
         }
 
         [Test]
@@ -283,10 +302,18 @@ namespace LightRaiders.Tests
         {
             ManifestSite[] sites = { new ManifestSite(Undercroft, LayerKind.Undercroft, 100f, 0f) };
 
-            Assert.That(Firsts(19.9f, 3, NoUnits, AllRanks, sites), Is.All.Null);
-            Assert.That(Firsts(20f, 3, NoUnits, AllRanks, sites).Select(first => first?.Rank).Distinct(),
+            Assert.That(Firsts(19.9f, 3, NoUnits, AllRanks, sites, InTheUndercroft), Is.All.Null);
+            Assert.That(Firsts(20f, 3, NoUnits, AllRanks, sites, InTheUndercroft).Select(first => first?.Rank).Distinct(),
                 Is.EquivalentTo(new ChoirRank?[] { ChoirRank.Chorister, null }));
-            Assert.That(Firsts(100f, 3, NoUnits, new[] { ChoirRank.Throne }, sites), Is.All.Null);
+            Assert.That(Firsts(100f, 3, NoUnits, new[] { ChoirRank.Throne }, sites, InTheUndercroft), Is.All.Null);
+        }
+
+        [Test]
+        public void NothingManifestsInTheUndercroft_WhileNoRaiderIsThere()
+        {
+            ManifestSite[] sites = { new ManifestSite(Undercroft, LayerKind.Undercroft, 100f, 0f) };
+
+            Assert.That(Firsts(100f, 3, NoUnits, new[] { ChoirRank.Chorister }, sites, AtTheOrigin), Is.All.Null);
         }
 
         [Test]
@@ -303,10 +330,9 @@ namespace LightRaiders.Tests
         public void AGroupThatSeeksRaiders_ManifestsInTheLayerOfOne()
         {
             ManifestSite[] sites = { Site(100f, 0f), new ManifestSite(Undercroft, LayerKind.Undercroft, 100f, 0f) };
-            RaiderPosition[] below = { new RaiderPosition(Undercroft, 0f, 0f) };
             var choristers = new[] { ChoirRank.Chorister };
 
-            List<Manifestation?> onlyBelow = Firsts(100f, 1, NoUnits, choristers, sites, below);
+            List<Manifestation?> onlyBelow = Firsts(100f, 1, NoUnits, choristers, sites, InTheUndercroft);
             Assert.That(onlyBelow.Where(first => first.Value.SeeksRaiders).Select(first => first.Value.Site).Distinct(), Is.EqualTo(new[] { 1 }));
             Assert.That(onlyBelow.Select(first => first.Value.Site), Has.Member(0), "the others patrol anywhere");
 

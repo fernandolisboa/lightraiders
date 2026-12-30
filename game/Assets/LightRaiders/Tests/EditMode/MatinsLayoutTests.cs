@@ -235,7 +235,6 @@ namespace LightRaiders.Tests
             ManifestSite[] sites = _layout.ManifestPoints.Select(point => new ManifestSite(
                 point.LayerId, point.LayerId == LayerMember.Surface ? LayerKind.Surface : LayerKind.Undercroft,
                 point.transform.position.x, point.transform.position.z)).ToArray();
-            // Powers: a pack could also go to the Undercroft, which would hide a covered Surface.
             ChoirRank[] powers = { ChoirRank.Power };
 
             List<RaiderPosition> ground = new List<RaiderPosition>();

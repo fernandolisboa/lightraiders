@@ -70,8 +70,7 @@ namespace LightRaiders
 
             _director ??= CreateDirector();
             uint tick = _networkManager.TimeManager.Tick;
-            uint period = (uint)Mathf.CeilToInt((float)ChoirTuning.GroupPeriodSeconds * _networkManager.TimeManager.TickRate);
-            if (tick % period != 0)
+            if (!_director.IsDue(tick))
                 return;
 
             ChoirRank[] live = _raid.Spawned<ChoirUnit>().Select(unit => unit.GetComponent<ChoirUnit>().Rank).ToArray();
