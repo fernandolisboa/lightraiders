@@ -30,6 +30,7 @@ namespace LightRaiders.Editor
             visual.transform.localScale = new Vector3(1f, 2f, 0.6f);
 
             Transform glow = ChoirPrefabParts.CreateWindUpGlow(root, glowMaterial, GlowPosition);
+            ChoirPrefabParts.AddManifestGlow(root, glowMaterial);
             NetworkObject projectilePrefab = ChoirPrefabParts.LoadPrefab(SessionAssetPaths.ProjectilePrefab, "ProjectilePrefabGenerator");
             Power power = root.AddComponent<Power>();
             ChoirPrefabParts.SetField(power, "_projectilePrefab", prefab => prefab.objectReferenceValue = projectilePrefab);

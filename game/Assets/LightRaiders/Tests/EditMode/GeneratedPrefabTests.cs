@@ -33,6 +33,21 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.PowerPrefab)]
         [TestCase(SessionAssetPaths.ChoristerPrefab)]
         [TestCase(SessionAssetPaths.DominionPrefab)]
+        public void Unit_HasItsOwnHiddenManifestGlow_ThatNoShotCanHit(string path)
+        {
+            GameObject unit = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Transform glow = (Transform)new SerializedObject(unit.GetComponent<ChoirUnit>()).FindProperty("_manifestGlow").objectReferenceValue;
+
+            Assert.That(glow, Is.Not.Null);
+            Assert.That(glow.parent, Is.EqualTo(unit.transform));
+            Assert.That(glow.gameObject.activeSelf, Is.False);
+            Assert.That(glow.GetComponent<Collider>(), Is.Null);
+            Assert.That(glow.GetComponent<Renderer>().sharedMaterial, Is.Not.Null);
+        }
+
+        [TestCase(SessionAssetPaths.PowerPrefab)]
+        [TestCase(SessionAssetPaths.ChoristerPrefab)]
+        [TestCase(SessionAssetPaths.DominionPrefab)]
         public void Unit_DropsTheChoirRemnantPrefab_AndARaiderCanCarryIt(string path)
         {
             GameObject unit = AssetDatabase.LoadAssetAtPath<GameObject>(path);

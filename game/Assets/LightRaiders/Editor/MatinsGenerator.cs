@@ -15,7 +15,8 @@ namespace LightRaiders.Editor
     /// Per ADR-0008 every Layer lives in the one physics scene, its geometry placed
     /// far from every other Layer's so nothing can be seen or shot across.
     /// Idempotent like the arena: reruns rebuild the generated roots in place.
-    /// Also places the Waygate pair (#37), two Exfil sites (#38), three Hatches (#39) and the patrol routes (#55).
+    /// Also places the Waygate pair (#37), two Exfil sites (#38), three Hatches (#39), the patrol routes (#55)
+    /// and the points where the Choir manifests (#58).
     /// </summary>
     public static class MatinsGenerator
     {
@@ -79,9 +80,14 @@ namespace LightRaiders.Editor
 
         /* Patrol routes (#55): one per district, around the outside of its buildings. District-local XZ. */
         private static readonly Vector2[] PatrolWaypoints = { new Vector2(-16f, -16f), new Vector2(-16f, 16f), new Vector2(16f, 16f), new Vector2(16f, -16f) };
-        /* Until the Escalation director (#58) populates the map, one pair of Powers walks it, in the district
-         * where the first Raider does not arrive. A solo raid begins with the budget for two. */
-        private const int PatrolledDistrict = 1;
+
+        /* Where the Choir manifests (#58): the corners of each district, district-local XZ. In the Undercroft, along
+         * the tunnel, as far as they get from the doors that Raiders arrive by. */
+        private static readonly Vector2[] ManifestSlots = { new Vector2(-16f, 16f), new Vector2(16f, 16f), new Vector2(-16f, -16f), new Vector2(16f, -16f) };
+        private static readonly Vector2[] UndercroftManifestSlots = { new Vector2(-50f, 0f), new Vector2(-10f, 0f), new Vector2(30f, 0f) };
+        private static readonly Vector2[] UndercroftWaypoints = { new Vector2(-55f, 0f), new Vector2(55f, 0f) };
+        /* The ranks that exist so far. The Escalation director skips the others. */
+        private static readonly string[] ChoirPrefabs = { SessionAssetPaths.ChoristerPrefab, SessionAssetPaths.PowerPrefab, SessionAssetPaths.DominionPrefab };
 
         private const float BuildingSize = 6f;
         private const float BuildingHeight = 4f;
@@ -112,8 +118,10 @@ namespace LightRaiders.Editor
             public Transform[] ExfilPosts;
             /// <summary>The Hatches' posts (#39), one per district.</summary>
             public Transform[] HatchPosts;
-            /// <summary>The Choir's patrol routes (#55), one per district.</summary>
+            /// <summary>The Choir's patrol routes (#55), one per district and one in the Undercroft.</summary>
             public PatrolRoute[] PatrolRoutes;
+            /// <summary>Where the Choir manifests (#58).</summary>
+            public ManifestPoint[] ManifestPoints;
         }
 
         /// <summary>
@@ -151,7 +159,8 @@ namespace LightRaiders.Editor
             BuildWaygateSpawner(networkManager, layout.WaygatePosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.ExfilSitePrefab, layout.ExfilPosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.HatchPrefab, layout.HatchPosts);
-            ArenaSceneGenerator.BuildPatrols(networkManager, layout.Root, layout.PatrolRoutes[PatrolledDistrict]);
+            ArenaSceneGenerator.BuildNavMesh(networkManager, layout.Root);
+            BuildDirector(networkManager, layout.ManifestPoints);
             HudGenerator.BuildHud(networkManager);
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -192,6 +201,7 @@ namespace LightRaiders.Editor
             List<Transform> exfilPosts = new List<Transform>();
             List<Transform> hatchPosts = new List<Transform>();
             List<PatrolRoute> patrolRoutes = new List<PatrolRoute>();
+            List<ManifestPoint> manifestPoints = new List<ManifestPoint>();
             int interiorIndex = 0;
             for (int d = 0; d < DistrictCount; d++)
             {
@@ -228,16 +238,32 @@ namespace LightRaiders.Editor
                     exfilPosts.Add(CreatePost(districtGo.transform, "ExfilPost", ExfilSlot, Vector3.back));
                 hatchPosts.Add(CreatePost(districtGo.transform, "HatchPost", HatchSlots[d], Vector3.forward));
 
-                patrolRoutes.Add(ArenaSceneGenerator.CreatePatrolRoute(districtGo.transform, PatrolWaypoints));
+                AddPatrolledPoints(districtGo.transform, PatrolWaypoints, ManifestSlots, patrolRoutes, manifestPoints);
 
                 CreateBox(districtGo.transform, "Cover", new Vector3(0f, 0.75f, 6f), new Vector3(4f, 1.5f, 1f), materials.Wall);
             }
 
+            AddPatrolledPoints(undercroft.transform, UndercroftWaypoints, UndercroftManifestSlots, patrolRoutes, manifestPoints);
+
             return new Layout
             {
                 Root = root, SpawnPoints = spawnPoints.ToArray(), WaygatePosts = waygatePosts, ExfilPosts = exfilPosts.ToArray(),
-                HatchPosts = hatchPosts.ToArray(), PatrolRoutes = patrolRoutes.ToArray()
+                HatchPosts = hatchPosts.ToArray(), PatrolRoutes = patrolRoutes.ToArray(), ManifestPoints = manifestPoints.ToArray()
             };
+        }
+
+        /// <summary>A patrol route, and the points whose groups walk it.</summary>
+        private static void AddPatrolledPoints(Transform parent, Vector2[] waypoints, Vector2[] slots,
+            List<PatrolRoute> routes, List<ManifestPoint> points)
+        {
+            PatrolRoute route = ArenaSceneGenerator.CreatePatrolRoute(parent, waypoints);
+            routes.Add(route);
+            foreach (Vector2 slot in slots)
+            {
+                ManifestPoint point = CreatePost(parent, "ManifestPoint", slot, Vector3.forward).gameObject.AddComponent<ManifestPoint>();
+                point.Configure(route);
+                points.Add(point);
+            }
         }
 
         private static Transform CreatePost(Transform parent, string name, Vector2 slot, Vector3 facing)
@@ -285,6 +311,14 @@ namespace LightRaiders.Editor
             spawner.SetPrefab(prefab);
             spawner.SetPosts(posts, layers);
             EditorUtility.SetDirty(spawner);
+        }
+
+        private static void BuildDirector(NetworkManager networkManager, ManifestPoint[] points)
+        {
+            EscalationDirector director = networkManager.gameObject.AddComponent<EscalationDirector>();
+            director.SetNetworkManager(networkManager);
+            director.Configure(System.Array.ConvertAll(ChoirPrefabs, path => ChoirPrefabParts.LoadPrefab(path, "its generator")), points);
+            EditorUtility.SetDirty(director);
         }
 
         internal static Vector3 DistrictCentre(int district) => new Vector3((district - (DistrictCount - 1) * 0.5f) * DistrictSize, 0f, 0f);

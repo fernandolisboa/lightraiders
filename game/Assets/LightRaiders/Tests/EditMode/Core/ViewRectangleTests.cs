@@ -27,5 +27,18 @@ namespace LightRaiders.Tests
             Assert.That(ViewRectangle.Contains(right, up), Is.EqualTo(visible));
             Assert.That(ViewRectangle.Contains(-right, up), Is.EqualTo(visible));
         }
+
+        [TestCase(0f, 17f, 0f, true)]
+        [TestCase(0f, 20f, 0f, false)]
+        [TestCase(0f, 20f, 3f, true)]
+        [TestCase(0f, -9f, 0f, false)]
+        [TestCase(0f, -9f, 3f, true)]
+        [TestCase(17f, 0f, 0f, false)]
+        [TestCase(17f, 0f, 3f, true)]
+        public void MayShow_CoversTheWholeScreen_AndWhateverReachesIntoIt(float right, float up, float radius, bool mayShow)
+        {
+            Assert.That(ViewRectangle.MayShow(right, up, radius), Is.EqualTo(mayShow));
+            Assert.That(ViewRectangle.MayShow(-right, up, radius), Is.EqualTo(mayShow));
+        }
     }
 }

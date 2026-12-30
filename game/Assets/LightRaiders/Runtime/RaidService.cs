@@ -47,6 +47,8 @@ namespace LightRaiders
 
         public bool InProgress => _raid.InProgress;
         public float Escalation => _raid.Escalation;
+        /// <summary>Raiders in play or waiting to respawn.</summary>
+        public int Raiders => _raid.Raiders;
 
         public void SetNetworkManager(NetworkManager networkManager)
         {
@@ -137,7 +139,8 @@ namespace LightRaiders
                 _networkManager.ServerManager.Despawn(remnant);
         }
 
-        private List<NetworkObject> Spawned<T>()
+        /// <summary>Everything on the server with a component of this type.</summary>
+        public List<NetworkObject> Spawned<T>()
         {
             var found = new List<NetworkObject>();
             foreach (NetworkObject nob in _networkManager.ServerManager.Objects.Spawned.Values)

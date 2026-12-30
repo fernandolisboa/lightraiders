@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FishNet.Connection;
+using FishNet.Managing.Server;
 using FishNet.Object;
 using LightRaiders.Core;
 using UnityEngine;
@@ -20,7 +21,7 @@ namespace LightRaiders
         /// <summary>Fills <paramref name="found"/> with the server's Raiders in the Layer of <paramref name="of"/>.</summary>
         public static void RaidersInLayerOf(NetworkBehaviour of, List<NetworkObject> found)
         {
-            AllRaiders(of, found);
+            AllRaiders(of.ServerManager, found);
             int layer = LayerMember.ServerLayerOf(of);
             for (int i = found.Count - 1; i >= 0; i--)
             {
@@ -38,7 +39,7 @@ namespace LightRaiders
             raiders.Clear();
             Vector3 position = unit.transform.position;
             int layer = LayerMember.ServerLayerOf(unit);
-            AllRaiders(unit, _all);
+            AllRaiders(unit.ServerManager, _all);
             Health health = unit.GetComponent<Health>();
             uint tick = unit.TimeManager.Tick;
             RaidService raid = unit.NetworkManager.GetComponent<RaidService>();
@@ -68,10 +69,11 @@ namespace LightRaiders
             }
         }
 
-        private static void AllRaiders(NetworkBehaviour of, List<NetworkObject> found)
+        /// <summary>Fills <paramref name="found"/> with every Raider in play, in any Layer.</summary>
+        public static void AllRaiders(ServerManager server, List<NetworkObject> found)
         {
             found.Clear();
-            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            foreach (NetworkConnection connection in server.Clients.Values)
             {
                 foreach (NetworkObject owned in connection.Objects)
                 {

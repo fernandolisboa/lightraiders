@@ -50,10 +50,21 @@ namespace LightRaiders.Editor
             return part;
         }
 
-        /// <summary>The light that shows a wind-up: no collider, hidden until the unit attacks.</summary>
+        /// <summary>The light that shows a wind-up.</summary>
         public static Transform CreateWindUpGlow(GameObject root, Material material, Vector3 position)
+            => CreateGlow(root, "WindUpGlow", material, position);
+
+        /// <summary>The light a unit appears in.</summary>
+        public static void AddManifestGlow(GameObject root, Material material)
         {
-            GameObject glow = CreatePart(root, PrimitiveType.Sphere, "WindUpGlow", material);
+            Transform glow = CreateGlow(root, "ManifestGlow", material, Vector3.up);
+            SetField(root.GetComponent<ChoirUnit>(), "_manifestGlow", field => field.objectReferenceValue = glow);
+        }
+
+        /// <summary>No collider, and hidden until the unit shows it.</summary>
+        private static Transform CreateGlow(GameObject root, string name, Material material, Vector3 position)
+        {
+            GameObject glow = CreatePart(root, PrimitiveType.Sphere, name, material);
             Object.DestroyImmediate(glow.GetComponent<Collider>());
             glow.transform.localPosition = position;
             glow.SetActive(false);

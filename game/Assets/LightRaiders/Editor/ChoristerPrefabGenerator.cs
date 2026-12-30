@@ -26,6 +26,7 @@ namespace LightRaiders.Editor
             visual.transform.localScale = new Vector3(0.7f, 1.2f, 0.7f);
 
             Transform glow = ChoirPrefabParts.CreateWindUpGlow(root, glowMaterial, GlowPosition);
+            ChoirPrefabParts.AddManifestGlow(root, glowMaterial);
             Chorister chorister = root.AddComponent<Chorister>();
             ChoirPrefabParts.SetField(chorister, "_windUpGlow", field => field.objectReferenceValue = glow);
 

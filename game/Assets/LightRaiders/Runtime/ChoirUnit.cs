@@ -1,14 +1,15 @@
 using System.Collections.Generic;
 using FishNet.Object;
+using FishNet.Object.Synchronizing;
 using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
 {
     /// <summary>
-    /// What every unit of the Choir shares: its rank, its orders (whom it hunts with, and the route it patrols), how
-    /// it uses doors, and what happens when it dies. The server despawns it and, by rank, leaves a Choir Remnant
-    /// where it fell.
+    /// What every unit of the Choir shares: its rank, how it manifests, its orders (whom it hunts with, and where it
+    /// goes until it notices someone), how it uses doors, and what happens when it dies. The server despawns it and,
+    /// by rank, leaves a Choir Remnant where it fell.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class ChoirUnit : NetworkBehaviour
@@ -16,17 +17,28 @@ namespace LightRaiders
         /* With the rank's radius, the room a unit needs on the far side of a door, so that it never lands inside
          * a Raider. */
         private const float BodyHeight = 2f;
+        private const float MinManifestGlowScale = 0.5f;
+        private const float MaxManifestGlowScale = 2.5f;
+
+        private static readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
 
         [SerializeField]
         private ChoirRank _rank;
         [SerializeField]
         private NetworkObject _remnantPrefab;
+        [SerializeField]
+        private Transform _manifestGlow;
+
+        /* 0 for a unit that did not manifest. */
+        private readonly SyncVar<uint> _manifestStartTick = new();
+        private bool _manifests;
 
         private Health _health;
         private System.Random _random;
 
         private Patrol _patrol;
         private Vector3 _patrolOffset;
+        private bool _seeksRaiders;
         private int _patrolLayer;
         private readonly WayBack<Door> _wayBack = new WayBack<Door>();
         private readonly List<Vector3> _refugeDoors = new List<Vector3>();
@@ -36,23 +48,40 @@ namespace LightRaiders
         /// <summary>A unit that nobody assigned is a group of its own.</summary>
         public ChoirGroup Group { get; private set; } = new ChoirGroup();
 
+        /// <summary>Whether the unit is still appearing: until that ends it neither moves nor attacks.</summary>
+        public bool IsManifesting => _manifestStartTick.Value != 0
+            && base.TimeManager.Tick < _manifestStartTick.Value + Director.ManifestTicks(base.TimeManager.TickRate);
+        /// <summary>Whether this peer is drawing it appear.</summary>
+        public bool IsGlowing => _manifestGlow.gameObject.activeSelf;
+
         public void SetRank(ChoirRank rank) => _rank = rank;
 
         /// <summary>
         /// Call before the unit is spawned. The members of a group share <paramref name="patrol"/>, and
         /// <paramref name="patrolOffset"/> is this one's place in it. Without a patrol the unit stands still until
-        /// it notices someone.
+        /// it notices someone. One that seeks Raiders heads for the nearest in its Layer instead, noticed or not, and
+        /// patrols when there is none.
         /// </summary>
-        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default)
+        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default, bool seeksRaiders = false)
         {
             Group = group;
             _patrol = patrol;
             _patrolOffset = patrolOffset;
+            _seeksRaiders = seeksRaiders;
         }
 
-        /// <summary>One tick of patrol. A unit that a hunt led out of its route's Layer goes back the way it came.</summary>
+        /// <summary>Call before the unit is spawned, for it to appear in a glow that everyone can see.</summary>
+        public void ServerManifest() => _manifests = true;
+
+        /// <summary>One tick of what the unit does while it hunts nobody. A unit that a hunt led out of its route's Layer goes back the way it came.</summary>
         public void PatrolStep(NavMeshWalker walker)
         {
+            if (_seeksRaiders && TryFindNearestRaider(out Vector3 raider))
+            {
+                walker.StepToward(raider + _patrolOffset);
+                return;
+            }
+
             if (_patrol == null)
                 return;
 
@@ -60,6 +89,23 @@ namespace LightRaiders
                 _patrol.Step(walker, _patrolOffset);
             else if (_wayBack.TryPeek(out Door back))
                 Follow(walker, back.transform.position);
+        }
+
+        private bool TryFindNearestRaider(out Vector3 nearest)
+        {
+            nearest = default;
+            float nearestSqr = float.PositiveInfinity;
+            ChoirSenses.RaidersInLayerOf(this, _inLayer);
+            foreach (NetworkObject raider in _inLayer)
+            {
+                float sqr = (raider.transform.position - transform.position).sqrMagnitude;
+                if (sqr >= nearestSqr)
+                    continue;
+                nearestSqr = sqr;
+                nearest = raider.transform.position;
+            }
+
+            return nearestSqr < float.PositiveInfinity;
         }
 
         /// <summary>One tick toward the door at <paramref name="doorPosition"/>, and through it once within reach.</summary>
@@ -105,6 +151,7 @@ namespace LightRaiders
             _health = GetComponent<Health>();
             _health.Died += OnDied;
             _patrolLayer = LayerMember.ServerLayerOf(this);
+            _manifestStartTick.Value = _manifests ? base.TimeManager.Tick : 0;
         }
 
         public override void OnStopServer()
@@ -113,10 +160,24 @@ namespace LightRaiders
                 _health.Died -= OnDied;
             // Pooled instances are reused.
             _wayBack.Clear();
+            _manifests = false;
+        }
+
+        private void Update()
+        {
+            // Tests mark other objects as units, without a glow.
+            if (_manifestGlow == null)
+                return;
+
+            bool manifesting = IsSpawned && IsManifesting;
+            WindUpGlow.Draw(_manifestGlow, manifesting, manifesting ? base.TimeManager.Tick : 0, _manifestStartTick.Value,
+                manifesting ? Director.ManifestTicks(base.TimeManager.TickRate) : 0, MinManifestGlowScale, MaxManifestGlowScale);
         }
 
         private void OnDied()
         {
+            if (base.NetworkManager.TryGetComponent(out EscalationDirector director))
+                director.ServerUnitDied(_rank);
             if (RemnantRules.Drops(_rank, _random))
                 DropRemnant();
             Despawn();
