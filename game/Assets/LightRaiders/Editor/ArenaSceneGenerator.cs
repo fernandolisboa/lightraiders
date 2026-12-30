@@ -248,6 +248,11 @@ namespace LightRaiders.Editor
             extraction.SetNetworkManager(networkManager);
             EditorUtility.SetDirty(extraction);
 
+            // The raid (#57): it begins with the first Raider in play and resets when none is left.
+            RaidService raid = session.AddComponent<RaidService>();
+            raid.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(raid);
+
             EditorUtility.SetDirty(networkManager);
             EditorUtility.SetDirty(spawner);
             EditorUtility.SetDirty(respawner);
@@ -292,6 +297,14 @@ namespace LightRaiders.Editor
             ExtractionClient extractionClient = rigGo.AddComponent<ExtractionClient>();
             extractionClient.SetNetworkManager(networkManager);
             EditorUtility.SetDirty(extractionClient);
+
+            // Escalation as players feel it, and as the developer reads it (#57).
+            RaidAnnouncements announcements = rigGo.AddComponent<RaidAnnouncements>();
+            announcements.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(announcements);
+            RaidDebugOverlay debugOverlay = rigGo.AddComponent<RaidDebugOverlay>();
+            debugOverlay.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(debugOverlay);
         }
 
         private static void BuildTargetSpawner(NetworkManager networkManager, Transform[] posts)

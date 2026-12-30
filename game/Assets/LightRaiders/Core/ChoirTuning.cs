@@ -10,6 +10,7 @@ namespace LightRaiders.Core
         public const int TimeRampSeconds = 12 * 60;
         public const int ExfilCallStep = 10;
         public const int HeraldSongStep = 5;
+        public const int DebugJumpStep = 10;
         public const int SoloBudgetAtStart = 6;
         public const int SoloBudgetAtMax = 40;
         public const double BudgetPerExtraRaider = 0.5;

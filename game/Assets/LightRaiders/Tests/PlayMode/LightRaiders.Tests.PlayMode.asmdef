@@ -4,6 +4,7 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
+        "LightRaiders.Core",
         "LightRaiders.Runtime",
         "FishNet.Runtime"
     ],
