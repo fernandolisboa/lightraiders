@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { findZip, firstError, inspectPlayer, run, zipEntries } from './build-windows.mjs';
+import { buildWindows, findZip, inspectPlayer } from './build-windows.mjs';
 import { redact } from './report.mjs';
 import { createApi, readTarget } from './unity-api.mjs';
+import { firstError, report as reportOf } from './unity-build.mjs';
 
 const env = { UNITY_ORG_ID: '12345', UNITY_PROJECT_ID: '0f8fad5b-d9cb-469f-a165-70867728950e', GITHUB_REF_NAME: 'main' };
 const commit = '0123456789abcdef0123456789abcdef01234567';
-const target = readTarget();
+const target = readTarget('windows');
 
 // Only the central directory, which is all the check reads.
 function zipOf(names) {
@@ -56,7 +57,7 @@ async function start(overrides = {}, { download = async () => zip, stop, onPause
     return reply.length > 1 ? reply.shift() : reply[0];
   };
   let clock = 0;
-  const result = await run({
+  const result = await reportOf(buildWindows, {
     env,
     api,
     target,
@@ -70,7 +71,7 @@ async function start(overrides = {}, { download = async () => zip, stop, onPause
     stop,
   });
   const count = (method, kind) => calls.filter((call) => call.method === method && call.kind === kind).length;
-  return { ...result, calls, count };
+  return { ...result, zip: result.result, calls, count };
 }
 
 test('the build uses the exact commit of the run', async () => {
