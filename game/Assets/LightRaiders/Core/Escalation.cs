@@ -9,7 +9,7 @@ namespace LightRaiders.Core
         private int _steps;
 
         public float Value => (float)Math.Min(ChoirTuning.MaxEscalation,
-            _elapsedSeconds * ChoirTuning.EscalationFromTime / ChoirTuning.SecondsToReachIt + _steps);
+            _elapsedSeconds * ChoirTuning.TimeRampEscalation / ChoirTuning.TimeRampSeconds + _steps);
 
         public void Advance(double seconds)
         {

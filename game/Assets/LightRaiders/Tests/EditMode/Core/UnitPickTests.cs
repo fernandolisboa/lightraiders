@@ -130,14 +130,18 @@ namespace LightRaiders.Tests
             Assert.That(pick, Is.Null);
         }
 
-        [Test]
-        public void UnavailableRank_IsNeverPicked()
+        [TestCase(ChoirRank.Chorister)]
+        [TestCase(ChoirRank.Power)]
+        [TestCase(ChoirRank.Herald)]
+        [TestCase(ChoirRank.Dominion)]
+        [TestCase(ChoirRank.Throne)]
+        public void UnavailableRank_IsNeverPicked(ChoirRank unavailable)
         {
-            var available = AllRanks.Where(rank => rank != ChoirRank.Throne).ToList();
+            var available = AllRanks.Where(rank => rank != unavailable).ToList();
 
             List<ChoirRank?> picks = Picks(100f, 1, NoUnits, available);
 
-            Assert.That(picks, Has.No.Member(ChoirRank.Throne));
+            Assert.That(picks, Has.No.Member(unavailable));
             Assert.That(picks, Has.No.Member(null));
         }
 
