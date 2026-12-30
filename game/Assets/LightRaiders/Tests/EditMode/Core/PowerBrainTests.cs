@@ -71,6 +71,10 @@ namespace LightRaiders.Tests
 
             for (uint tick = 101; tick < 115; tick++)
                 Assert.That(brain.Next(tick, new[] { Visible(5, -3) }).Kind, Is.EqualTo(PowerActionKind.None));
+
+            PowerAction cast = brain.Next(115, new[] { Visible(5, -3) });
+            Assert.That(cast.Kind, Is.EqualTo(PowerActionKind.CastBolt));
+            Assert.That(new[] { cast.AimX, cast.AimZ }, Is.EqualTo(new[] { 0f, 0f }), "The cast must not aim again.");
         }
 
         [Test]
@@ -99,7 +103,7 @@ namespace LightRaiders.Tests
         }
 
         // The offsets are the Raider's, so a Power up-screen of its target has the Raider below it.
-        [TestCase(0, -15, 0, -15.9f, TestName = "OffScreen_NoAttack_PowerUpScreen")]
+        [TestCase(0, -14, 0, -14.5f, TestName = "OffScreen_NoAttack_PowerUpScreen")]
         [TestCase(0, 6, 0, 7, TestName = "OffScreen_NoAttack_PowerDownScreen")]
         [TestCase(-13, 0, -14, 0, TestName = "OffScreen_NoAttack_PowerToTheRight")]
         [TestCase(13, 0, 14, 0, TestName = "OffScreen_NoAttack_PowerToTheLeft")]
@@ -114,7 +118,7 @@ namespace LightRaiders.Tests
         {
             PerceivedRaider corner = Visible(-18, -12);
 
-            Assert.That(corner.SeesUnit, Is.True);
+            Assert.That(corner.HasUnitOnScreen, Is.True);
             Assert.That(FirstDecision(corner), Is.EqualTo(PowerActionKind.None));
         }
 

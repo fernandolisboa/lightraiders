@@ -90,7 +90,7 @@ namespace LightRaiders.Core
         }
 
         private static bool CanAttack(PerceivedRaider raider) =>
-            raider.InLineOfSight && raider.SeesUnit
+            raider.InLineOfSight && raider.HasUnitOnScreen
             && raider.SqrDistance <= PowerTuning.RangeMeters * PowerTuning.RangeMeters;
 
         private void Enter(PowerState state, uint tick)

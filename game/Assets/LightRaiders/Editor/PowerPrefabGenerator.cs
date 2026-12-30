@@ -15,6 +15,9 @@ namespace LightRaiders.Editor
     /// </summary>
     public static class PowerPrefabGenerator
     {
+        /// <summary>Over the hands, high enough that the body never hides it from the camera.</summary>
+        public static readonly Vector3 GlowPosition = new Vector3(0f, 2f, 0.6f);
+
         public static void Generate()
         {
             SessionAssetPaths.EnsureAllFolders();
@@ -48,8 +51,7 @@ namespace LightRaiders.Editor
 
             GameObject glow = CreatePart(root, PrimitiveType.Sphere, "WindUpGlow", glowMaterial);
             Object.DestroyImmediate(glow.GetComponent<Collider>());
-            // High enough that the body never hides it from the camera.
-            glow.transform.localPosition = new Vector3(0f, 2f, 0.6f);
+            glow.transform.localPosition = GlowPosition;
             glow.SetActive(false);
 
             NetworkObject projectilePrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.ProjectilePrefab);

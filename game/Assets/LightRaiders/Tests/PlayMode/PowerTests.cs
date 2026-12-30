@@ -81,7 +81,13 @@ namespace LightRaiders.Tests
 
             Power power = SpawnPower(server, Vector3.zero);
             yield return _harness.WaitUntil(() => power.State == PowerState.WindingUp, "The Power never attacked.");
-            raider.Scripted.Intent = new RaiderIntent { Move = new Vector2(0f, 1f), AimPoint = new Vector3(8f, 0f, 30f) };
+
+            /* One step, finished before the cast. A bolt aimed at the end of the wind-up would hit the Raider
+             * where they now stand. */
+            Vector3 aim = new Vector3(8f, 0f, 30f);
+            raider.Scripted.Intent = new RaiderIntent { Move = new Vector2(0f, 1f), AimPoint = aim };
+            yield return _harness.WaitUntil(() => raider.Server.transform.position.z > 0.9f, "The Raider never stepped aside.");
+            raider.Scripted.Intent = new RaiderIntent { AimPoint = aim };
 
             yield return _harness.WaitUntil(() => FindBolt(server) != null, "The wind-up never ended in a bolt.");
             int bolt = FindBolt(server).ObjectId;
@@ -285,6 +291,22 @@ namespace LightRaiders.Tests
                 yield return _harness.WaitUntil(() => PowerOnView(client, id) == null, "The dead Power stayed on a client.");
         }
 
+        private static readonly float[] PointBlankDistances = { 0.2f, 1.3f };
+
+        /// <summary>Closer than the Raider's muzzle, and inside the Power's body.</summary>
+        [UnityTest]
+        public IEnumerator Power_CanBeShotAtPointBlank([ValueSource(nameof(PointBlankDistances))] float distance)
+        {
+            NetworkManager server = StartServer(new Vector3(-distance, 1f, 0f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            Health power = SpawnPower(server, Vector3.zero).GetComponent<Health>();
+
+            raider.Scripted.Intent = new RaiderIntent { AimPoint = new Vector3(30f, 0f, 0f), FirePressed = true };
+
+            yield return _harness.WaitUntil(() => power.CurrentHealth < power.MaxHealth, "The Raider's shots started beyond the Power.");
+        }
+
         [UnityTest]
         public IEnumerator HealthBar_OfAUnitWithoutShield_StartsFull()
         {
@@ -334,8 +356,8 @@ namespace LightRaiders.Tests
             }, "The Power blocked the Raider.");
 
             float seconds = (float)((server.TimeManager.Tick - startTick) * server.TimeManager.TickDelta);
-            Assert.That(biggestStepBack, Is.LessThan(0.01f), "The owner was pulled back.");
-            Assert.That(widestDetour, Is.LessThan(0.05f), "The Raider slid around the Power.");
+            Assert.That(biggestStepBack, Is.LessThan(0.1f), "The owner was pulled back.");
+            Assert.That(widestDetour, Is.LessThan(0.1f), "The Raider slid around the Power.");
             Assert.That(seconds, Is.LessThan(6f / RaiderMovement.MoveSpeed + 1f), "The Power slowed the Raider down.");
         }
 

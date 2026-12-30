@@ -16,7 +16,7 @@ namespace LightRaiders.Core
 
         public float SqrDistance => X * X + Z * Z;
 
-        /// <summary>Whether this Raider has the unit on screen.</summary>
-        public bool SeesUnit => ViewRectangle.Contains(-X, -Z);
+        /// <summary>Whether the unit is within this Raider's <see cref="ViewRectangle"/>, walls aside.</summary>
+        public bool HasUnitOnScreen => ViewRectangle.Contains(-X, -Z);
     }
 }

@@ -5,8 +5,8 @@ namespace LightRaiders.Tests
 {
     public sealed class ViewRectangleTests
     {
-        [TestCase(0f, 15f, true, TestName = "ViewRectangle_UpScreen_Inside")]
-        [TestCase(0f, 16.5f, false, TestName = "ViewRectangle_UpScreen_Outside")]
+        [TestCase(0f, 14f, true, TestName = "ViewRectangle_UpScreen_Inside")]
+        [TestCase(0f, 14.5f, false, TestName = "ViewRectangle_UpScreen_Outside")]
         [TestCase(0f, -6f, true, TestName = "ViewRectangle_DownScreen_Inside")]
         [TestCase(0f, -7f, false, TestName = "ViewRectangle_DownScreen_Outside")]
         [TestCase(13f, 0f, true, TestName = "ViewRectangle_Right_Inside")]
