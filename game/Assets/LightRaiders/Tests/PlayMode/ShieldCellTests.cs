@@ -17,8 +17,8 @@ namespace LightRaiders.Tests
     public class ShieldCellTests
     {
         /* Past the Shield and 20 into Health, so a refill that also healed shows. */
-        private const int Wound = Health.MaxShield + 20;
-        private const int WoundedHealth = Health.MaxHealth - 20;
+        private const int Wound = Health.DefaultMaxShield + 20;
+        private const int WoundedHealth = Health.DefaultMaxHealth - 20;
 
         private NetworkSessionHarness _harness;
         private List<GameObject> _sceneObjects;
@@ -79,12 +79,12 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => !_cells.IsUsing, "The use never completed.");
 
             Assert.That(_server.TimeManager.Tick - pressedAt, Is.GreaterThanOrEqualTo(ShieldCells.UseTicks(_server.TimeManager)), "The use completed early.");
-            Assert.That(_health.Shield, Is.EqualTo(Health.MaxShield), "The Shield was not refilled.");
+            Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield), "The Shield was not refilled.");
             Assert.That(_health.CurrentHealth, Is.EqualTo(WoundedHealth), "A Shield Cell changed Health.");
             Assert.That(_cells.Count, Is.EqualTo(ShieldCells.StartingCells - 1), "A completed use must consume exactly one cell.");
 
             Health onB = _viewOnB.GetComponent<Health>();
-            yield return _harness.WaitUntil(() => onB.Shield == Health.MaxShield, "The other client never saw the refilled Shield.");
+            yield return _harness.WaitUntil(() => onB.Shield == Health.DefaultMaxShield, "The other client never saw the refilled Shield.");
             yield return _harness.WaitUntil(
                 () => _ownedA.GetComponent<ShieldCells>().Count == ShieldCells.StartingCells - 1,
                 "The count never replicated to the owner.");
@@ -101,7 +101,7 @@ namespace LightRaiders.Tests
             _cells.ServerSetCount(0);
             _health.ApplyDamageOnServer(10);
             yield return HoldAndExpectNoUse("A use started with no cells.");
-            Assert.That(_health.Shield, Is.EqualTo(Health.MaxShield - 10));
+            Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield - 10));
 
             // Positive control: the same press works once there is a cell.
             _cells.ServerSetCount(1);
@@ -151,7 +151,7 @@ namespace LightRaiders.Tests
                 () => NetworkSessionHarness.CountProjectiles(_server.ServerManager.Objects.Spawned) > 0,
                 "Firing never resumed after the use.");
             Assert.That(_cells.IsUsing, Is.False);
-            Assert.That(_health.Shield, Is.EqualTo(Health.MaxShield));
+            Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield));
         }
 
         [UnityTest]
@@ -163,7 +163,7 @@ namespace LightRaiders.Tests
             yield return Press();
 
             int deadId = _serverA.ObjectId;
-            _health.ApplyDamageOnServer(Health.MaxShield + Health.MaxHealth);
+            _health.ApplyDamageOnServer(Health.DefaultMaxShield + Health.DefaultMaxHealth);
             _scripted.Intent = new RaiderIntent();
 
             NetworkManager clientA = _ownedA.NetworkManager;

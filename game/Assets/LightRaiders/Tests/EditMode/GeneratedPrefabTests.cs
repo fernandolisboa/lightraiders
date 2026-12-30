@@ -1,3 +1,4 @@
+using LightRaiders.Core;
 using LightRaiders.Editor;
 using NUnit.Framework;
 using UnityEditor;
@@ -16,6 +17,13 @@ namespace LightRaiders.Tests
 
             Assert.That(prefab.MaxShield, Is.EqualTo(shield));
             Assert.That(prefab.MaxHealth, Is.EqualTo(health));
+        }
+
+        [Test]
+        public void Power_IsMarkedAsAChoirUnitOfItsRank()
+        {
+            GameObject power = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.PowerPrefab);
+            Assert.That(power.GetComponent<ChoirUnit>().Rank, Is.EqualTo(ChoirRank.Power));
         }
 
         [Test]

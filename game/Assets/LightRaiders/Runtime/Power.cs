@@ -64,9 +64,8 @@ namespace LightRaiders
 
         private float WindUpProgress()
         {
-            uint tick = base.TimeManager.Tick;
-            uint start = StateStartTick;
-            return tick <= start ? 0f : (float)(tick - start) / PowerBrain.WindUpTicks(base.TimeManager.TickRate);
+            uint end = StateStartTick + PowerBrain.WindUpTicks(base.TimeManager.TickRate);
+            return TickProgress.Of(base.TimeManager.Tick, StateStartTick, end);
         }
 
         private void ServerTick()

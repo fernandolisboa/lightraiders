@@ -41,6 +41,8 @@ namespace LightRaiders.Editor
             SetField(health, "_maxShield", max => max.intValue = 0);
             SetField(health, "_maxHealth", max => max.intValue = PowerTuning.MaxHealth);
 
+            root.AddComponent<ChoirUnit>().SetRank(ChoirRank.Power);
+
             // The Power turns to face its target.
             ProjectilePrefabGenerator.AddNetworkTransform(root);
 
