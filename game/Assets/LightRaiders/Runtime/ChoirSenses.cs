@@ -84,22 +84,33 @@ namespace LightRaiders
         /// <summary>A unit looks once per tick, before or after that tick's shots. Tick 0 means never.</summary>
         private static bool IsSinceLastLook(uint eventTick, uint tick) => eventTick != 0 && tick - eventTick <= 1;
 
-        private static bool HasLineOfSight(Vector3 from, Vector3 to)
+        /// <summary>Whether nothing hides one point of the floor from another at eye height.</summary>
+        public static bool HasLineOfSight(Vector3 from, Vector3 to)
         {
-            Vector3 eye = from + Vector3.up * EyeHeight;
-            Vector3 toTarget = to + Vector3.up * EyeHeight - eye;
+            Vector3 toTarget = to - from;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            return CoverDistance(from, toTarget.normalized, distance) >= distance;
+        }
 
-            int count = Physics.RaycastNonAlloc(eye, toTarget.normalized, _hits, toTarget.magnitude,
+        /// <summary>
+        /// How far along a flat direction the nearest cover stands, at eye height, or <paramref name="maxMeters"/>
+        /// when there is none that close.
+        /// </summary>
+        public static float CoverDistance(Vector3 from, Vector3 direction, float maxMeters)
+        {
+            int count = Physics.RaycastNonAlloc(from + Vector3.up * EyeHeight, direction, _hits, maxMeters,
                 Physics.DefaultRaycastLayers & ~PhysicsLayers.ChoirMask, QueryTriggerInteraction.Ignore);
+            float nearest = maxMeters;
             for (int i = 0; i < count; i++)
             {
-                /* Only world geometry hides a Raider, as in Projectile. This also skips the bodies that other
+                /* Only world geometry is cover, as in Projectile. This also skips the bodies that other
                  * in-process peers keep in the same physics scene (PlayMode harness). */
-                if (_hits[i].collider.GetComponentInParent<NetworkObject>() == null)
-                    return false;
+                if (_hits[i].distance < nearest && _hits[i].collider.GetComponentInParent<NetworkObject>() == null)
+                    nearest = _hits[i].distance;
             }
 
-            return true;
+            return nearest;
         }
     }
 }

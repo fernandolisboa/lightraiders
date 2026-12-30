@@ -13,9 +13,9 @@ namespace LightRaiders
     [RequireComponent(typeof(Health))]
     public sealed class ChoirUnit : NetworkBehaviour
     {
-        /// <summary>The room a unit needs on the far side of a door, so that it never lands inside a Raider.</summary>
-        public const float BodyRadius = 0.5f;
-        public const float BodyHeight = 2f;
+        /* With the rank's radius, the room a unit needs on the far side of a door, so that it never lands inside
+         * a Raider. */
+        private const float BodyHeight = 2f;
 
         [SerializeField]
         private ChoirRank _rank;
@@ -87,7 +87,7 @@ namespace LightRaiders
         {
             Door destination = door.Linked;
             // With every slot taken, the unit waits at the door.
-            if (!destination.TryFindArrivalPosition(BodyRadius, BodyHeight, base.NetworkObject, out Vector3 arrival))
+            if (!destination.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(_rank), BodyHeight, base.NetworkObject, out Vector3 arrival))
                 return;
 
             transform.SetPositionAndRotation(arrival, Quaternion.LookRotation(destination.transform.forward, Vector3.up));

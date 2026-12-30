@@ -29,6 +29,9 @@ namespace LightRaiders.Core
         /// <summary>How far a hunter stays from the door of a Raider it may not follow.</summary>
         public const float RefugeMeters = 15f;
 
+        /// <summary>Half the width of a unit's graybox body: the room it needs on the far side of a door.</summary>
+        public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion ? 1f : 0.5f;
+
         /// <summary>Budget points. The Throne costs none: it is limited to one alive instead.</summary>
         public static int Cost(ChoirRank rank)
         {

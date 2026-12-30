@@ -16,6 +16,8 @@ namespace LightRaiders
         private const float SnapMeters = 2f;
 
         private const float ArrivedMeters = 0.01f;
+        /// <summary>A slow turner stops to come around rather than walk backwards.</summary>
+        private const float MaxWalkOffFacingDegrees = 90f;
 
         /* Where to go to get clear of a threat: points tried around each one, this much beyond the distance asked for. */
         private const int ClearCandidates = 16;
@@ -23,6 +25,7 @@ namespace LightRaiders
 
         private readonly Transform _unit;
         private readonly float _metersPerTick;
+        private readonly float _degreesPerTick;
         private readonly NavMeshPath _path = new NavMeshPath();
 
         private Vector3[] _corners;
@@ -30,13 +33,22 @@ namespace LightRaiders
         private Vector3 _destination;
         private Vector3? _clearPoint;
 
-        public NavMeshWalker(Transform unit, float metersPerTick)
+        /// <param name="degreesPerTick">How far the unit can turn in a tick. By default it turns at once.</param>
+        public NavMeshWalker(Transform unit, float metersPerTick, float degreesPerTick = 360f)
         {
             _unit = unit;
             _metersPerTick = metersPerTick;
+            _degreesPerTick = degreesPerTick;
         }
 
-        /// <summary>Takes one tick's step toward a destination, facing the way it goes.</summary>
+        /// <summary>Takes one tick's turn toward a direction. Zero leaves the unit as it is.</summary>
+        public void Face(Vector3 direction)
+        {
+            if (direction != Vector3.zero)
+                _unit.rotation = Quaternion.RotateTowards(_unit.rotation, Quaternion.LookRotation(direction, Vector3.up), _degreesPerTick);
+        }
+
+        /// <summary>Takes one tick's step toward a destination, turning to face the way it goes.</summary>
         /// <returns>Whether the unit is as close to the destination as walking gets it.</returns>
         public bool StepToward(Vector3 destination)
         {
@@ -76,9 +88,10 @@ namespace LightRaiders
             Vector3 position = _unit.position;
             Vector3 heading = Vector3.zero;
             float left = _metersPerTick;
-            while (left > 0f && _nextCorner < _corners.Length)
+            int nextCorner = _nextCorner;
+            while (left > 0f && nextCorner < _corners.Length)
             {
-                Vector3 toCorner = _corners[_nextCorner] - position;
+                Vector3 toCorner = _corners[nextCorner] - position;
                 toCorner.y = 0f;
                 float distance = toCorner.magnitude;
                 if (distance > left)
@@ -90,12 +103,15 @@ namespace LightRaiders
 
                 position += toCorner;
                 left -= distance;
-                _nextCorner++;
+                nextCorner++;
             }
 
+            Face(heading);
+            if (heading != Vector3.zero && Vector3.Angle(_unit.forward, heading) > MaxWalkOffFacingDegrees)
+                return false;
+
             _unit.position = position;
-            if (heading != Vector3.zero)
-                _unit.rotation = Quaternion.LookRotation(heading, Vector3.up);
+            _nextCorner = nextCorner;
             return _nextCorner >= _corners.Length;
         }
 
