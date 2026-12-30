@@ -36,7 +36,8 @@ namespace LightRaiders.Editor
                 new Vector3(0f, 1.3f, -0.7f), new Vector3(0.35f, 1.6f, 0.2f));
 
             Transform chargeGlow = CreateEffect(root, PrimitiveType.Sphere, "ChargeGlow", beamMaterial, Vector3.one);
-            chargeGlow.localPosition = new Vector3(0f, 1.2f, 1f);
+            // Over the chest core, high enough that the body never hides it from the camera.
+            chargeGlow.localPosition = new Vector3(0f, 2.3f, 0.9f);
             // Placed and sized while it fires.
             Transform beam = CreateEffect(root, PrimitiveType.Cube, "Beam", beamMaterial, Vector3.one);
             Transform plateSpark = CreateEffect(root, PrimitiveType.Cube, "PlateSpark", plateSparkMaterial, Vector3.one * 0.35f);

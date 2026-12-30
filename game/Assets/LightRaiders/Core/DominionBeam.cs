@@ -8,19 +8,17 @@ namespace LightRaiders.Core
         private const float RaiderRadiusMeters = 0.5f;
 
         /// <summary>
-        /// Whether a Raider's body is in the beam, given their offset in metres from the Dominion and the unit
-        /// vector it faces.
+        /// Whether a Raider's body is in the beam, given their offset in metres from the Dominion, the unit vector
+        /// it faces, and how far the beam gets before cover ends it. It does not reach back past a body's radius,
+        /// so that flanking it is safe.
         /// </summary>
-        public static bool Covers(float facingX, float facingZ, float x, float z)
+        public static bool Covers(float facingX, float facingZ, float x, float z, float lengthMeters)
         {
             float along = facingX * x + facingZ * z;
-            if (along > DominionTuning.BeamLengthMeters)
-                return false;
-
             float across = facingX * z - facingZ * x;
-            float behind = Math.Min(along, 0f);
-            float reach = DominionTuning.BeamHalfWidthMeters + RaiderRadiusMeters;
-            return across * across + behind * behind <= reach * reach;
+            return along >= -RaiderRadiusMeters
+                && along <= lengthMeters
+                && Math.Abs(across) <= DominionTuning.BeamHalfWidthMeters + RaiderRadiusMeters;
         }
     }
 }

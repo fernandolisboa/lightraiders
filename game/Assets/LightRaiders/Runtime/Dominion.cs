@@ -19,8 +19,10 @@ namespace LightRaiders
         private const float MinGlowScale = 0.3f;
         private const float MaxGlowScale = 1.4f;
         private const float BeamThickness = 0.3f;
-        /* Where a spark sits on the side the shot came from: outside the body, so that it is never buried. */
+        /* Where a spark sits on the side the shot came from. Above the body, so that the camera sees it from
+         * any side. */
         private const float SparkMeters = 1.2f;
+        private const float SparkHeight = 2.4f;
         private const float SparkSeconds = 0.2f;
 
         [SerializeField]
@@ -89,7 +91,7 @@ namespace LightRaiders
         {
             Transform spark = kind == HitKind.WeakPoint ? _weakPointSpark : _plateSpark;
             HideSparks();
-            spark.position = transform.position + Vector3.up * ChoirSenses.EyeHeight + from.normalized * SparkMeters;
+            spark.position = transform.position + Vector3.up * SparkHeight + from.normalized * SparkMeters;
             spark.gameObject.SetActive(true);
             _sparkEndTime = Time.time + SparkSeconds;
         }
@@ -123,10 +125,14 @@ namespace LightRaiders
                 return;
 
             // Every peer has the same walls, so each finds for itself where the beam ends.
-            float length = ChoirSenses.CoverDistance(transform.position, transform.forward, DominionTuning.BeamLengthMeters);
+            float length = BeamLength();
             _beam.localPosition = new Vector3(0f, ChoirSenses.EyeHeight, length * 0.5f);
             _beam.localScale = new Vector3(DominionTuning.BeamHalfWidthMeters * 2f, BeamThickness, length);
         }
+
+        /// <summary>How far the beam gets before cover ends it.</summary>
+        private float BeamLength()
+            => ChoirSenses.CoverDistance(transform.position, transform.forward, DominionTuning.BeamLengthMeters);
 
         private void ServerTick()
         {
@@ -170,11 +176,12 @@ namespace LightRaiders
         {
             Vector3 position = transform.position;
             Vector3 facing = transform.forward;
+            float length = BeamLength();
             ChoirSenses.RaidersInLayerOf(this, _inLayer);
             foreach (NetworkObject raider in _inLayer)
             {
                 Vector3 offset = raider.transform.position - position;
-                if (DominionBeam.Covers(facing.x, facing.z, offset.x, offset.z)
+                if (DominionBeam.Covers(facing.x, facing.z, offset.x, offset.z, length)
                     && ChoirSenses.HasLineOfSight(position, raider.transform.position))
                     raider.GetComponent<Health>().ApplyDamageOnServer(DominionTuning.BeamDamage, NetworkObject, -offset);
             }
