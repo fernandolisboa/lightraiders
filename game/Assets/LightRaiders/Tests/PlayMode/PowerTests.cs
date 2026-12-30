@@ -14,12 +14,13 @@ using UnityEditor;
 namespace LightRaiders.Tests
 {
     /// <summary>
-    /// PlayMode tests for the stationary Power (#54). When it attacks and whom is decided and tested in the core
+    /// PlayMode tests for the Power's attack (#54); PowerHuntTests.cs holds the rest. Without a NavMesh, as here, a
+    /// Power stands where it is. When it attacks and whom is decided and tested in the core
     /// (PowerBrainTests); these cover what the core cannot see: perception, the bolt, replication and bodies.
     /// Damage to Raiders always comes from a real bolt.
     /// </summary>
     [TestFixture]
-    public class PowerTests
+    public partial class PowerTests
     {
         /* Duplicated from SessionAssetPaths (same rule as NetworkSessionHarness):
          * this assembly cannot reference the editor-only LightRaiders.Editor asmdef. */
@@ -429,7 +430,15 @@ namespace LightRaiders.Tests
         private Power SpawnPower(NetworkManager server, Vector3 position)
             => Spawn(server, PowerPrefabPath, position).GetComponent<Power>();
 
-        private static NetworkObject Spawn(NetworkManager server, string prefabPath, Vector3 position)
+        private static NetworkObject Spawn(NetworkManager server, string prefabPath, Vector3 position, System.Action<NetworkObject> beforeSpawn = null)
+        {
+            NetworkObject nob = server.GetPooledInstantiated(LoadPrefab(prefabPath), position, Quaternion.identity, true);
+            beforeSpawn?.Invoke(nob);
+            server.ServerManager.Spawn(nob);
+            return nob;
+        }
+
+        private static NetworkObject LoadPrefab(string prefabPath)
         {
             NetworkObject prefab = null;
 #if UNITY_EDITOR
@@ -437,10 +446,7 @@ namespace LightRaiders.Tests
 #endif
             if (prefab == null)
                 Assert.Fail(prefabPath + " missing - run 'Light Raiders > Generate Session Assets' or the documented -executeMethod first.");
-
-            NetworkObject nob = server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
-            server.ServerManager.Spawn(nob);
-            return nob;
+            return prefab;
         }
 
         private GameObject CreateBox(string name, Vector3 position, Vector3 scale)

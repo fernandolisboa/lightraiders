@@ -38,6 +38,9 @@ namespace LightRaiders
         private uint _cooldownTicks;
         private ShieldCells _shieldCells;
 
+        /// <summary>Server only: the tick of the latest shot, 0 before any. The Choir hears it.</summary>
+        public uint LastShotTick { get; private set; }
+
         /// <summary>Single source of truth for cooldown-in-ticks; tests use the same conversion.</summary>
         public static uint CooldownTicks(TimeManager timeManager)
             => (uint)Mathf.CeilToInt(FireCooldownSeconds * timeManager.TickRate);
@@ -66,6 +69,7 @@ namespace LightRaiders
             if (tick < _nextAllowedFireTick)
                 return;
             _nextAllowedFireTick = tick + _cooldownTicks;
+            LastShotTick = tick;
 
             Vector3 origin = transform.position
                 + transform.forward * MuzzleForwardOffset
@@ -80,7 +84,7 @@ namespace LightRaiders
             /* Stamp the shot BEFORE spawning so hit detection has its side/damage
              * from the first tick: on the Raider side, so it damages hostile-side
              * targets only - never the shooter, never other Raiders. */
-            nob.GetComponent<Projectile>().ServerInitCombat(Side.Raider, ProjectileDamage, UnsweptDistance);
+            nob.GetComponent<Projectile>().ServerInitCombat(Side.Raider, ProjectileDamage, UnsweptDistance, NetworkObject);
             // The shot lives in the shooter's Layer (ADR-0008): only that Layer observes it.
             LayerMember.StampBeforeSpawn(nob, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(nob);

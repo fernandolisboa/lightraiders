@@ -15,7 +15,7 @@ namespace LightRaiders.Editor
     /// Per ADR-0008 every Layer lives in the one physics scene, its geometry placed
     /// far from every other Layer's so nothing can be seen or shot across.
     /// Idempotent like the arena: reruns rebuild the generated roots in place.
-    /// Also places the Waygate pair (#37), two Exfil sites (#38) and three Hatches (#39).
+    /// Also places the Waygate pair (#37), two Exfil sites (#38), three Hatches (#39) and the patrol routes (#55).
     /// </summary>
     public static class MatinsGenerator
     {
@@ -77,6 +77,12 @@ namespace LightRaiders.Editor
          * of the district away from its Exfil site where it has one. */
         private static readonly Vector2[] HatchSlots = { new Vector2(0f, -15f), new Vector2(0f, 15f), new Vector2(0f, -15f) };
 
+        /* Patrol routes (#55): one per district, around the outside of its buildings. District-local XZ. */
+        private static readonly Vector2[] PatrolWaypoints = { new Vector2(-16f, -16f), new Vector2(-16f, 16f), new Vector2(16f, 16f), new Vector2(16f, -16f) };
+        /* Until the Escalation director (#58) populates the map, one pair of Powers walks it, in the district
+         * where the first Raider does not arrive. A solo raid begins with the budget for two. */
+        private const int PatrolledDistrict = 1;
+
         private const float BuildingSize = 6f;
         private const float BuildingHeight = 4f;
         private const float EntranceSize = 3f;
@@ -106,6 +112,8 @@ namespace LightRaiders.Editor
             public Transform[] ExfilPosts;
             /// <summary>The Hatches' posts (#39), one per district.</summary>
             public Transform[] HatchPosts;
+            /// <summary>The Choir's patrol routes (#55), one per district.</summary>
+            public PatrolRoute[] PatrolRoutes;
         }
 
         /// <summary>
@@ -143,6 +151,7 @@ namespace LightRaiders.Editor
             BuildWaygateSpawner(networkManager, layout.WaygatePosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.ExfilSitePrefab, layout.ExfilPosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.HatchPrefab, layout.HatchPosts);
+            ArenaSceneGenerator.BuildPatrols(networkManager, layout.Root, layout.PatrolRoutes[PatrolledDistrict]);
             HudGenerator.BuildHud(networkManager);
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -182,6 +191,7 @@ namespace LightRaiders.Editor
             Transform[] waygatePosts = new Transform[2];
             List<Transform> exfilPosts = new List<Transform>();
             List<Transform> hatchPosts = new List<Transform>();
+            List<PatrolRoute> patrolRoutes = new List<PatrolRoute>();
             int interiorIndex = 0;
             for (int d = 0; d < DistrictCount; d++)
             {
@@ -218,10 +228,16 @@ namespace LightRaiders.Editor
                     exfilPosts.Add(CreatePost(districtGo.transform, "ExfilPost", ExfilSlot, Vector3.back));
                 hatchPosts.Add(CreatePost(districtGo.transform, "HatchPost", HatchSlots[d], Vector3.forward));
 
+                patrolRoutes.Add(ArenaSceneGenerator.CreatePatrolRoute(districtGo.transform, PatrolWaypoints));
+
                 CreateBox(districtGo.transform, "Cover", new Vector3(0f, 0.75f, 6f), new Vector3(4f, 1.5f, 1f), materials.Wall);
             }
 
-            return new Layout { Root = root, SpawnPoints = spawnPoints.ToArray(), WaygatePosts = waygatePosts, ExfilPosts = exfilPosts.ToArray(), HatchPosts = hatchPosts.ToArray() };
+            return new Layout
+            {
+                Root = root, SpawnPoints = spawnPoints.ToArray(), WaygatePosts = waygatePosts, ExfilPosts = exfilPosts.ToArray(),
+                HatchPosts = hatchPosts.ToArray(), PatrolRoutes = patrolRoutes.ToArray()
+            };
         }
 
         private static Transform CreatePost(Transform parent, string name, Vector2 slot, Vector3 facing)
@@ -253,8 +269,8 @@ namespace LightRaiders.Editor
             EditorUtility.SetDirty(spawner);
         }
 
-        /// <summary>A PostSpawner for one fixture type (Exfil sites, Hatches, the arena's Powers) on the session object.</summary>
-        internal static void BuildPostSpawner(NetworkManager networkManager, string prefabPath, Transform[] posts)
+        /// <summary>A PostSpawner for one fixture type (Exfil sites, Hatches) on the session object.</summary>
+        private static void BuildPostSpawner(NetworkManager networkManager, string prefabPath, Transform[] posts)
         {
             NetworkObject prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(prefabPath);
             if (prefab == null)

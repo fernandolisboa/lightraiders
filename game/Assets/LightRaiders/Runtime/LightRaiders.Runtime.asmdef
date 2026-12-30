@@ -5,6 +5,7 @@
         "LightRaiders.Core",
         "FishNet.Runtime",
         "GameKit.Dependencies",
+        "Unity.AI.Navigation",
         "Unity.InputSystem",
         "UnityEngine.UI"
     ],

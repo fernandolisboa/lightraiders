@@ -41,6 +41,7 @@ namespace LightRaiders
          * detection and damage (ADR-0005), so clients never need these. */
         private Side _side;
         private int _damage;
+        private NetworkObject _shooter;
         private float _unsweptDistance;
 
         /// <summary>Single source of truth for lifetime-in-ticks; tests use the same conversion.</summary>
@@ -67,13 +68,14 @@ namespace LightRaiders
         /// <summary>
         /// Stamps which side fired this shot and how hard, server-side, before it
         /// is spawned. Side drives friendly fire (damage crosses sides only). Must
-        /// be called on the server instance prior to ServerManager.Spawn. (Kill
-        /// attribution - who fired - arrives with #18, when something consumes it.)
+        /// be called on the server instance prior to ServerManager.Spawn.
         /// <paramref name="unsweptDistance"/> is how far behind the spawn point the first
         /// sweep starts, so that a target closer than the muzzle is hit too.
+        /// <paramref name="shooter"/> is whom the target blames for the damage.
         /// </summary>
-        public void ServerInitCombat(Side side, int damage, float unsweptDistance = 0f)
+        public void ServerInitCombat(Side side, int damage, float unsweptDistance = 0f, NetworkObject shooter = null)
         {
+            _shooter = shooter;
             _side = side;
             _damage = damage;
             _unsweptDistance = unsweptDistance;
@@ -113,7 +115,7 @@ namespace LightRaiders
                  * zero on the same tick the shot lands; world-geometry hits carry
                  * no target. */
                 if (damageable != null)
-                    damageable.ApplyDamageOnServer(_damage);
+                    damageable.ApplyDamageOnServer(_damage, _shooter);
 
                 /* Place the server object at the surface/target for its final
                  * tick so the server-truth stop pose is the hit point. Observers

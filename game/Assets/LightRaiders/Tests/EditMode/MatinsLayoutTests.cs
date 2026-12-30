@@ -3,6 +3,7 @@ using System.Linq;
 using LightRaiders.Editor;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace LightRaiders.Tests
 {
@@ -185,6 +186,75 @@ namespace LightRaiders.Tests
                     Assert.That(offset.magnitude, Is.GreaterThan(Waygate.UseRadius + Hatch.ChannelRadius), hatch.name + " is in reach of a Waygate.");
                 }
             }
+        }
+
+        [Test]
+        public void PatrolRoutes_AreOnTheSurface_OnePerDistrict_AndWalkableAllTheWay()
+        {
+            PatrolRoute[] routes = _layout.PatrolRoutes;
+            Assert.That(routes.Select(r => r.GetComponentInParent<District>().Index), Is.EquivalentTo(Enumerable.Range(0, MatinsGenerator.DistrictCount)));
+
+            BuildNavMesh();
+            foreach (PatrolRoute route in routes)
+            {
+                Assert.That(route.GetComponentInParent<LayerInfo>().LayerId, Is.EqualTo(LayerMember.Surface));
+                Assert.That(route.WaypointCount, Is.GreaterThan(1));
+                for (int i = 0; i < route.WaypointCount; i++)
+                {
+                    // Room for the whole group, which walks side by side.
+                    foreach (Vector3 offset in new[] { Vector3.zero, Vector3.left, Vector3.right })
+                        Assert.That(IsWalkable(route.WaypointAt(i) + offset * PatrolSpawner.SpacingMeters), Is.True, route.WaypointAt(i) + " is not walkable.");
+                    Assert.That(HasPath(route.WaypointAt(i), route.WaypointAt(i + 1)), Is.True, "No way from " + route.WaypointAt(i) + " to " + route.WaypointAt(i + 1) + ".");
+                }
+            }
+        }
+
+        [Test]
+        public void NavMesh_CoversTheMapAlone_AndNoPathCrossesLayers()
+        {
+            // Not part of the map, like a spawned unit.
+            Vector3 besideTheRoute = new Vector3(0f, 0f, -3f);
+            GameObject stranger = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stranger.transform.position = besideTheRoute;
+            stranger.transform.localScale = new Vector3(3f, 4f, 3f);
+            try
+            {
+                BuildNavMesh();
+                Assert.That(IsWalkable(besideTheRoute), Is.True, "Something outside the map root became an obstacle.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(stranger);
+            }
+
+            Vector3 surface = _layout.SpawnPoints[0].position;
+            surface.y = 0f;
+            Assert.That(HasPath(surface, _layout.SpawnPoints[_layout.SpawnPoints.Length - 1].position), Is.True, "The Surface is not one piece.");
+            foreach (LayerInfo layer in Layers.Where(l => l.LayerId != LayerMember.Surface))
+            {
+                Vector3 inside = layer.transform.position;
+                Assert.That(IsWalkable(inside), Is.True, layer.DisplayName + " is not walkable.");
+                Assert.That(HasPath(surface, inside), Is.False, "A path leads from the Surface into " + layer.DisplayName + ".");
+            }
+        }
+
+        private void BuildNavMesh() => _layout.Root.AddComponent<ChoirNavMesh>().Build();
+
+        private static bool IsWalkable(Vector3 point)
+        {
+            if (!NavMesh.SamplePosition(point, out NavMeshHit hit, 1f, NavMesh.AllAreas))
+                return false;
+            Vector3 offset = hit.position - point;
+            return new Vector2(offset.x, offset.z).magnitude < 0.05f;
+        }
+
+        private static bool HasPath(Vector3 from, Vector3 to)
+        {
+            NavMeshPath path = new NavMeshPath();
+            return NavMesh.SamplePosition(from, out NavMeshHit start, 2f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(to, out NavMeshHit end, 2f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, path)
+                && path.status == NavMeshPathStatus.PathComplete;
         }
 
         [Test]
