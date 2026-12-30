@@ -194,10 +194,23 @@ namespace LightRaiders.Tests
              * replicate/reconcile state, so the slack covers the tick boundary,
              * not a wrong bearing (the anti-vacuity gap is 30+ degrees). 15s:
              * 30Hz ticks plus state forwarding to the observing client, which
-             * needs _enablePrediction on the Raider NetworkObject. */
+             * needs _enablePrediction on the Raider NetworkObject.
+             *
+             * This wait flaked while NetworkTransform synced the Raider (#27). If it
+             * goes red again, the message tells a frozen observer from a server
+             * facing that regressed or a tick loop that stalled. */
+            uint serverTickAtStart = server.TimeManager.Tick;
+            uint bTickAtStart = clientB.TimeManager.LocalTick;
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.PlanarAngle(raiderOnB.transform.forward, aim - basePos) < 5f,
-                "Client B never observed A's facing (check _enablePrediction on the Raider NetworkObject).",
+                () => "Client B never observed A's facing (check _enablePrediction on the Raider NetworkObject)."
+                    + " Off target: B " + NetworkSessionHarness.PlanarAngle(raiderOnB.transform.forward, aim - basePos).ToString("F1")
+                    + " deg, server " + NetworkSessionHarness.PlanarAngle(raiderOnServer.transform.forward, aim - basePos).ToString("F1")
+                    + " deg. Position: B " + raiderOnB.transform.position + ", server " + raiderOnServer.transform.position
+                    + ". Ticks during the wait: B " + (clientB.TimeManager.LocalTick - bTickAtStart)
+                    + ", server " + (server.TimeManager.Tick - serverTickAtStart)
+                    + ". B: client started " + clientB.ClientManager.Started
+                    + ", Raider spawned " + raiderOnB.IsSpawned + ".",
                 15f);
         }
 
