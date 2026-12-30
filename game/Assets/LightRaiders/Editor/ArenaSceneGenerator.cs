@@ -45,6 +45,7 @@ namespace LightRaiders.Editor
             ChoirRemnantPrefabGenerator.Generate();
             PowerPrefabGenerator.Generate();
             ChoristerPrefabGenerator.Generate();
+            DominionPrefabGenerator.Generate();
             WaygatePrefabGenerator.Generate();
             ExfilSitePrefabGenerator.Generate();
             HatchPrefabGenerator.Generate();

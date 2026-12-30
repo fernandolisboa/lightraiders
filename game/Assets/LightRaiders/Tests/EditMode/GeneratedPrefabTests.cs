@@ -13,6 +13,7 @@ namespace LightRaiders.Tests
         [TestCase(SessionAssetPaths.RaiderPrefab, 50, 100)]
         [TestCase(SessionAssetPaths.PowerPrefab, 0, 100)]
         [TestCase(SessionAssetPaths.ChoristerPrefab, 0, 50)]
+        [TestCase(SessionAssetPaths.DominionPrefab, 0, 600)]
         public void Prefab_HasItsOwnMaximumShieldAndHealth(string path, int shield, int health)
         {
             Health prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<Health>();
@@ -23,6 +24,7 @@ namespace LightRaiders.Tests
 
         [TestCase(SessionAssetPaths.PowerPrefab, ChoirRank.Power)]
         [TestCase(SessionAssetPaths.ChoristerPrefab, ChoirRank.Chorister)]
+        [TestCase(SessionAssetPaths.DominionPrefab, ChoirRank.Dominion)]
         public void Unit_IsMarkedAsAChoirUnitOfItsRank(string path, ChoirRank rank)
         {
             Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<ChoirUnit>().Rank, Is.EqualTo(rank));
@@ -30,6 +32,7 @@ namespace LightRaiders.Tests
 
         [TestCase(SessionAssetPaths.PowerPrefab)]
         [TestCase(SessionAssetPaths.ChoristerPrefab)]
+        [TestCase(SessionAssetPaths.DominionPrefab)]
         public void Unit_DropsTheChoirRemnantPrefab_AndARaiderCanCarryIt(string path)
         {
             GameObject unit = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -49,7 +52,7 @@ namespace LightRaiders.Tests
             GameObject raider = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab);
             Assert.That(raider.GetComponent<CharacterController>().excludeLayers.value, Is.EqualTo(PhysicsLayers.ChoirMask));
 
-            foreach (string path in new[] { SessionAssetPaths.PowerPrefab, SessionAssetPaths.ChoristerPrefab })
+            foreach (string path in new[] { SessionAssetPaths.PowerPrefab, SessionAssetPaths.ChoristerPrefab, SessionAssetPaths.DominionPrefab })
             {
                 Collider body = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentInChildren<Collider>();
                 Assert.That(body.gameObject.layer, Is.EqualTo(PhysicsLayers.Choir), path);

@@ -58,23 +58,22 @@ namespace LightRaiders.Core
             Math.Cos(DominionTuning.TurnDegreesPerSecond * DominionTuning.ChargeSeconds * Math.PI / 180);
 
         private readonly Hunter _hunter;
-        private readonly uint _chargeTicks;
+        private readonly AttackCycle _attack;
         private readonly uint _beamTicks;
         private readonly uint _pulseTicks;
-        private readonly uint _attackPeriodTicks;
-        private uint _nextAttackTick;
+        private bool _isFiring;
         private int _targetId;
 
         public DominionBrain(int ticksPerSecond, ChoirGroup group)
         {
             _hunter = new Hunter(group, ticksPerSecond, CanAttack);
-            _chargeTicks = ChargeTicks(ticksPerSecond);
+            _attack = new AttackCycle(ticksPerSecond, DominionTuning.ChargeSeconds, DominionTuning.AttackPeriodSeconds);
             _beamTicks = BeamTicks(ticksPerSecond);
             _pulseTicks = Ticks.FromSeconds(DominionTuning.BeamPulseSeconds, ticksPerSecond);
-            _attackPeriodTicks = Ticks.FromSeconds(DominionTuning.AttackPeriodSeconds, ticksPerSecond);
         }
 
-        public DominionState State { get; private set; }
+        public DominionState State =>
+            _attack.IsWindingUp ? DominionState.Charging : _isFiring ? DominionState.Firing : DominionState.Ready;
         public uint StateStartTick { get; private set; }
 
         public static uint ChargeTicks(int ticksPerSecond) => Ticks.FromSeconds(DominionTuning.ChargeSeconds, ticksPerSecond);
@@ -86,31 +85,32 @@ namespace LightRaiders.Core
         {
             _hunter.Notice(tick, raiders);
 
-            if (State == DominionState.Charging)
+            if (_attack.IsWindingUp)
             {
-                if (tick - StateStartTick < _chargeTicks)
+                if (!_attack.TryFinish(tick))
                     return Track(DominionActionKind.Turn, raiders);
-                Enter(DominionState.Firing, tick);
+                _isFiring = true;
+                StateStartTick = tick;
             }
 
-            if (State == DominionState.Firing)
+            if (_isFiring)
             {
                 uint elapsed = tick - StateStartTick;
                 if (elapsed < _beamTicks)
                     return Track(elapsed % _pulseTicks == 0 ? DominionActionKind.Pulse : DominionActionKind.Turn, raiders);
-                Enter(DominionState.Ready, tick);
+                _isFiring = false;
+                StateStartTick = tick;
             }
 
             if (!_hunter.TryPickTarget(tick, raiders, out PerceivedRaider target, out bool canAttack))
                 return new DominionAction(DominionActionKind.Patrol);
             if (!canAttack)
                 return new DominionAction(DominionActionKind.Approach, target);
-            if (tick < _nextAttackTick || !IsLinedUp(facingX, facingZ, target))
+            if (!IsLinedUp(facingX, facingZ, target) || !_attack.TryBegin(tick))
                 return new DominionAction(DominionActionKind.Turn, target);
 
-            _nextAttackTick = tick + _attackPeriodTicks;
             _targetId = target.Id;
-            Enter(DominionState.Charging, tick);
+            StateStartTick = tick;
             return new DominionAction(DominionActionKind.BeginCharge, target);
         }
 
@@ -134,11 +134,5 @@ namespace LightRaiders.Core
 
         private static bool IsLinedUp(float facingX, float facingZ, PerceivedRaider target) =>
             facingX * target.X + facingZ * target.Z >= LineUpCosine * Math.Sqrt(target.SqrDistance);
-
-        private void Enter(DominionState state, uint tick)
-        {
-            State = state;
-            StateStartTick = tick;
-        }
     }
 }

@@ -35,6 +35,8 @@ namespace LightRaiders
          * nearest-first ordering, so a saturated buffer could drop the nearest
          * hit, not merely farther ones. */
         private static readonly RaycastHit[] _sweepHits = new RaycastHit[16];
+        private static readonly Collider[] _overlaps = new Collider[16];
+        private const float ShooterProbeMeters = 0.01f;
 
         /* Server-only combat stamp, set by the firer via ServerInitCombat before
          * the object is spawned. Not networked: only the server runs hit
@@ -109,7 +111,8 @@ namespace LightRaiders
              * sample of the endpoint: casting the segment is what stops the shot
              * tunneling through a collider thinner than 0.4 m of travel. Detection
              * is server-only (ADR-0005); a hit consumes the shot at the surface. */
-            if (TrySweepHit(previous - forward * _unsweptDistance, forward, _unsweptDistance + distance, out Vector3 hitPoint, out Health damageable))
+            if (TryHitAroundShooter(out Vector3 hitPoint, out Health damageable)
+                || TrySweepHit(previous - forward * _unsweptDistance, forward, _unsweptDistance + distance, out hitPoint, out damageable))
             {
                 /* Damage the target (if any) before despawning, so it reaches
                  * zero on the same tick the shot lands; world-geometry hits carry
@@ -130,6 +133,38 @@ namespace LightRaiders
             _unsweptDistance = 0f;
             transform.position = previous + forward * distance;
         }
+
+        /// <summary>
+        /// A body broad enough to hold the whole start of the first sweep is not seen by it, since a raycast passes
+        /// out of a collider unnoticed. A Raider can walk that deep into a Choir unit, so the first tick also asks
+        /// whose body the shooter stands in.
+        /// </summary>
+        private bool TryHitAroundShooter(out Vector3 hitPoint, out Health damageable)
+        {
+            hitPoint = default;
+            damageable = null;
+            if (_unsweptDistance <= 0f || _shooter == null)
+                return false;
+
+            hitPoint = new Vector3(_shooter.transform.position.x, transform.position.y, _shooter.transform.position.z);
+            int count = Physics.OverlapSphereNonAlloc(
+                hitPoint, ShooterProbeMeters, _overlaps, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Health health = _overlaps[i].GetComponentInParent<Health>();
+                if (IsTarget(health))
+                {
+                    damageable = health;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>An opposite-side damageable of this server.</summary>
+        private bool IsTarget(Health health) =>
+            health != null && health.NetworkManager == base.NetworkManager && health.IsServerInitialized && health.Side != _side;
 
         /// <summary>
         /// Nearest CONSUMING hit along the segment - the first surface that stops
@@ -170,11 +205,8 @@ namespace LightRaiders
                      * client copy cannot take server damage, so letting it
                      * consume the shot would swallow the hit. In a real build
                      * the server sees only its own copies, so this is a no-op. */
-                    if (health.NetworkManager != base.NetworkManager || !health.IsServerInitialized)
-                        continue;
-
-                    if (health.Side == _side)
-                        continue;   // same side - pass through (friendly fire off)
+                    if (!IsTarget(health))
+                        continue;   // another peer's copy, or the same side (friendly fire off)
 
                     // Opposite-side damageable: consumes the shot AND takes damage.
                     nearest = hit.distance;

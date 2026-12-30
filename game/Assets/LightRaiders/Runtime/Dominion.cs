@@ -111,13 +111,8 @@ namespace LightRaiders
         private void DrawCharge()
         {
             bool charging = IsSpawned && State == DominionState.Charging;
-            _chargeGlow.gameObject.SetActive(charging);
-            if (!charging)
-                return;
-
-            uint end = StateStartTick + DominionBrain.ChargeTicks(base.TimeManager.TickRate);
-            float progress = TickProgress.Of(base.TimeManager.Tick, StateStartTick, end);
-            _chargeGlow.localScale = Vector3.one * Mathf.Lerp(MinGlowScale, MaxGlowScale, progress);
+            uint chargeTicks = charging ? DominionBrain.ChargeTicks(base.TimeManager.TickRate) : 0;
+            WindUpGlow.Draw(_chargeGlow, charging, charging ? base.TimeManager.Tick : 0, StateStartTick, chargeTicks, MinGlowScale, MaxGlowScale);
         }
 
         private void DrawBeam()
