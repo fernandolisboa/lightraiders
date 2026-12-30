@@ -19,6 +19,9 @@ namespace LightRaiders
         public const int ProjectileDamage = 25;
         // Clears the CharacterController (radius 0.5) AND the AimIndicator tip (local z 0.9+0.4=1.3), so the bolt visibly emerges past the indicator.
         public const float MuzzleForwardOffset = 1.4f;
+        /* Back of the Raider's own body to the muzzle. Raiders can stand inside a Choir unit, and a sweep that
+         * began at the muzzle, or within the unit's collider, would miss it. */
+        private const float UnsweptDistance = MuzzleForwardOffset + 0.5f;
         // Matches the CC center / Visual capsule center / AimIndicator height: shots leave at chest height and fly flat at y=1 over flat ground.
         public const float MuzzleHeight = 1f;
 
@@ -77,7 +80,7 @@ namespace LightRaiders
             /* Stamp the shot BEFORE spawning so hit detection has its side/damage
              * from the first tick: on the Raider side, so it damages hostile-side
              * targets only - never the shooter, never other Raiders. */
-            nob.GetComponent<Projectile>().ServerInitCombat(Side.Raider, ProjectileDamage);
+            nob.GetComponent<Projectile>().ServerInitCombat(Side.Raider, ProjectileDamage, UnsweptDistance);
             // The shot lives in the shooter's Layer (ADR-0008): only that Layer observes it.
             LayerMember.StampBeforeSpawn(nob, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(nob);

@@ -34,14 +34,14 @@ namespace LightRaiders.Editor
         [MenuItem("Light Raiders/Generate Session Assets")]
         public static void GenerateAll()
         {
-            /* Projectile first: both RaiderPrefabGenerator and HostileEmitterPrefabGenerator
+            /* Projectile first: both RaiderPrefabGenerator and PowerPrefabGenerator
              * wire a serialized reference to the Projectile prefab asset and fail-fast if it
              * is absent. DummyTarget is independent (no cross-prefab references). */
             ProjectilePrefabGenerator.Generate();
             DummyTargetPrefabGenerator.Generate();
             LootBagPrefabGenerator.Generate();
             RaiderPrefabGenerator.Generate();
-            HostileEmitterPrefabGenerator.Generate();
+            PowerPrefabGenerator.Generate();
             WaygatePrefabGenerator.Generate();
             ExfilSitePrefabGenerator.Generate();
             HatchPrefabGenerator.Generate();
@@ -67,11 +67,11 @@ namespace LightRaiders.Editor
                     Object.DestroyImmediate(rootGo);
             }
 
-            Transform[] spawnPoints = BuildArena(out Transform[] targetPosts, out Transform[] emitterPosts);
+            Transform[] spawnPoints = BuildArena(out Transform[] targetPosts, out Transform[] powerPosts);
             NetworkManager networkManager = BuildNetworkSession(spawnPoints);
             BuildCameraRig(networkManager);
             BuildTargetSpawner(networkManager, targetPosts);
-            BuildEmitterSpawner(networkManager, emitterPosts);
+            MatinsGenerator.BuildPostSpawner(networkManager, SessionAssetPaths.PowerPrefab, powerPosts);
             HudGenerator.BuildHud(networkManager);
 
             /* Not registered in the Build Settings on purpose: editor and MPPM play modes use
@@ -93,7 +93,7 @@ namespace LightRaiders.Editor
             => name == NetworkSessionRootName || name == RaiderCameraRigName || name == DefaultCameraName
                 || name == HudGenerator.ScreenHudRootName || name == HudGenerator.WorldBarsRootName;
 
-        private static Transform[] BuildArena(out Transform[] targetPosts, out Transform[] emitterPosts)
+        private static Transform[] BuildArena(out Transform[] targetPosts, out Transform[] powerPosts)
         {
             Material floorMaterial = RaiderPrefabGenerator.CreateOrUpdateMaterial(SessionAssetPaths.ArenaFloorMaterial, new Color(0.55f, 0.55f, 0.55f));
             Material obstacleMaterial = RaiderPrefabGenerator.CreateOrUpdateMaterial(SessionAssetPaths.ArenaObstacleMaterial, new Color(0.30f, 0.30f, 0.32f));
@@ -168,24 +168,21 @@ namespace LightRaiders.Editor
                 targetPosts[i] = targetPost.transform;
             }
 
-            /* Hostile-emitter posts, at floor level (y=0) so the 2-tall emitter
-             * pillar spans y 0..2 and its muzzle sits at y=1. Placed so each emitter
-             * is ~9.9 m (well inside its 15 m range) from the nearest +z corner spawn
-             * (15,15)/(-15,15), so a Raider spawning there is shot at immediately; the
-             * -z corner spawns sit ~24 m out and draw fire only once a Raider closes
-             * in. Clear of the obstacle footprints. */
-            Vector3[] emitterPostPositions =
+            /* Power posts, at floor level and clear of the obstacles. A Raider at a
+             * +z corner spawn starts with a Power just below the screen edge, so it
+             * attacks once the Raider steps toward it. */
+            Vector3[] powerPostPositions =
             {
                 new Vector3(8f, 0f, 8f),
                 new Vector3(-8f, 0f, 8f)
             };
-            emitterPosts = new Transform[emitterPostPositions.Length];
-            for (int i = 0; i < emitterPostPositions.Length; i++)
+            powerPosts = new Transform[powerPostPositions.Length];
+            for (int i = 0; i < powerPostPositions.Length; i++)
             {
-                GameObject emitterPost = new GameObject("EmitterPost" + (i + 1));
-                emitterPost.transform.SetParent(arena.transform);
-                emitterPost.transform.localPosition = emitterPostPositions[i];
-                emitterPosts[i] = emitterPost.transform;
+                GameObject powerPost = new GameObject("PowerPost" + (i + 1));
+                powerPost.transform.SetParent(arena.transform);
+                powerPost.transform.localPosition = powerPostPositions[i];
+                powerPosts[i] = powerPost.transform;
             }
 
             return spawnPoints;
@@ -320,23 +317,6 @@ namespace LightRaiders.Editor
 
             spawner.SetNetworkManager(networkManager);
             spawner.SetTargetPrefab(targetPrefab);
-            spawner.SetPosts(posts);
-            EditorUtility.SetDirty(spawner);
-        }
-
-        private static void BuildEmitterSpawner(NetworkManager networkManager, Transform[] posts)
-        {
-            /* Same placement contract as BuildTargetSpawner: a server-side spawner on
-             * the NetworkSession GameObject, sharing the session NetworkManager, torn
-             * down and rebuilt by GenerateAll's idempotency sweep. */
-            HostileEmitterSpawner spawner = networkManager.gameObject.AddComponent<HostileEmitterSpawner>();
-
-            NetworkObject emitterPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.HostileEmitterPrefab);
-            if (emitterPrefab == null)
-                throw new System.InvalidOperationException("Expected the HostileEmitter prefab (with a NetworkObject) at '" + SessionAssetPaths.HostileEmitterPrefab + "' but none was found — HostileEmitterPrefabGenerator.Generate should have created it earlier in this run; rerun generation and check the log.");
-
-            spawner.SetNetworkManager(networkManager);
-            spawner.SetEmitterPrefab(emitterPrefab);
             spawner.SetPosts(posts);
             EditorUtility.SetDirty(spawner);
         }

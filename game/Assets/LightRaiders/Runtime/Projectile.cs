@@ -41,6 +41,7 @@ namespace LightRaiders
          * detection and damage (ADR-0005), so clients never need these. */
         private Side _side;
         private int _damage;
+        private float _unsweptDistance;
 
         /// <summary>Single source of truth for lifetime-in-ticks; tests use the same conversion.</summary>
         public static uint LifetimeTicks(TimeManager timeManager)
@@ -68,11 +69,14 @@ namespace LightRaiders
         /// is spawned. Side drives friendly fire (damage crosses sides only). Must
         /// be called on the server instance prior to ServerManager.Spawn. (Kill
         /// attribution - who fired - arrives with #18, when something consumes it.)
+        /// <paramref name="unsweptDistance"/> is how far behind the spawn point the first
+        /// sweep starts, so that a target closer than the muzzle is hit too.
         /// </summary>
-        public void ServerInitCombat(Side side, int damage)
+        public void ServerInitCombat(Side side, int damage, float unsweptDistance = 0f)
         {
             _side = side;
             _damage = damage;
+            _unsweptDistance = unsweptDistance;
         }
 
         private void TimeManager_OnTick()
@@ -103,7 +107,7 @@ namespace LightRaiders
              * sample of the endpoint: casting the segment is what stops the shot
              * tunneling through a collider thinner than 0.4 m of travel. Detection
              * is server-only (ADR-0005); a hit consumes the shot at the surface. */
-            if (TrySweepHit(previous, forward, distance, out Vector3 hitPoint, out Health damageable))
+            if (TrySweepHit(previous - forward * _unsweptDistance, forward, _unsweptDistance + distance, out Vector3 hitPoint, out Health damageable))
             {
                 /* Damage the target (if any) before despawning, so it reaches
                  * zero on the same tick the shot lands; world-geometry hits carry
@@ -121,6 +125,7 @@ namespace LightRaiders
                 return;
             }
 
+            _unsweptDistance = 0f;
             transform.position = previous + forward * distance;
         }
 

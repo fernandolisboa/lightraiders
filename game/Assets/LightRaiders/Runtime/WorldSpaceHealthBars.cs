@@ -145,7 +145,7 @@ namespace LightRaiders
         private void UpdateBar(WorldBar bar)
         {
             float fraction = Mathf.Clamp01(
-                (float)(bar.Health.Shield + bar.Health.CurrentHealth) / (Health.MaxShield + Health.MaxHealth));
+                (float)(bar.Health.Shield + bar.Health.CurrentHealth) / (bar.Health.MaxShield + bar.Health.MaxHealth));
             bar.Fill = fraction;
 
             // Left-anchored fill: shrink from the right by scaling and re-centering on X.

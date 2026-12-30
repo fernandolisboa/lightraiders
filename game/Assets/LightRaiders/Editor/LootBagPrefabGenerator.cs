@@ -19,7 +19,7 @@ namespace LightRaiders.Editor
         {
             SessionAssetPaths.EnsureAllFolders();
 
-            // Amber/brown: distinct from Raider teal, projectile yellow, target crimson, emitter purple, and the arena grays.
+            // Amber/brown: distinct from Raider teal, projectile yellow, target crimson, and the arena grays.
             Material material = RaiderPrefabGenerator.CreateOrUpdateMaterial(
                 SessionAssetPaths.LootBagMaterial, new Color(0.62f, 0.42f, 0.12f));
 

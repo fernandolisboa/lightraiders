@@ -33,8 +33,8 @@ namespace LightRaiders.Editor
             EnablePrediction(networkObject);
             Raider raider = root.AddComponent<Raider>();
 
-            /* Raiders are damageable as of #17: a Health of Side.Raider so hostile
-             * emitter shots (Side.Hostile) strip its Shield then Health, while Raider
+            /* Raiders are damageable as of #17: a Health of Side.Raider so Choir
+             * shots (Side.Hostile) strip its Shield then Health, while Raider
              * fire (Side.Raider) still passes through friendly Raiders. The root
              * CharacterController is the collider the projectile sweep hits. */
             /* Layer-scoped (ADR-0008): a Raider is observed only by connections in
@@ -95,6 +95,8 @@ namespace LightRaiders.Editor
             controller.center = new Vector3(0f, 1f, 0f);
             controller.height = 2f;
             controller.radius = 0.5f;
+            // Raiders walk through Choir units instead of being blocked and corrected (#54).
+            controller.excludeLayers = PhysicsLayers.ChoirMask;
 
             AddInputIntentProvider(root);
             /* CSP movement (ADR-0007): RaiderMovement drives the transform via

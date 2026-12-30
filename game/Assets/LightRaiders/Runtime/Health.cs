@@ -17,11 +17,16 @@ namespace LightRaiders
     /// </summary>
     public sealed class Health : NetworkBehaviour
     {
-        public const int MaxShield = 50;
-        public const int MaxHealth = 100;
+        /// <summary>The Raider's bars; other prefabs may set their own.</summary>
+        public const int DefaultMaxShield = 50;
+        public const int DefaultMaxHealth = 100;
 
         [SerializeField]
         private Side _side = Side.Hostile;   // per-prefab; dummy targets are Hostile
+        [SerializeField]
+        private int _maxShield = DefaultMaxShield;
+        [SerializeField]
+        private int _maxHealth = DefaultMaxHealth;
 
         /* First SyncVars in the project. Default settings: server-writable,
          * readable by every observer, so a connected client sees Shield/Health
@@ -31,6 +36,8 @@ namespace LightRaiders
         private readonly SyncVar<int> _health = new();
 
         public Side Side => _side;
+        public int MaxShield => _maxShield;
+        public int MaxHealth => _maxHealth;
         public int Shield => _shield.Value;
         public int CurrentHealth => _health.Value;
         public bool IsAlive => _health.Value > 0;

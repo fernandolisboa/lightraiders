@@ -78,7 +78,7 @@ namespace LightRaiders
 
         private void ServerTryStartUse()
         {
-            if (IsUsing || _count.Value <= 0 || !_health.IsAlive || _health.Shield >= Health.MaxShield)
+            if (IsUsing || _count.Value <= 0 || !_health.IsAlive || _health.Shield >= _health.MaxShield)
                 return;
 
             _useStartTick.Value = base.TimeManager.Tick;

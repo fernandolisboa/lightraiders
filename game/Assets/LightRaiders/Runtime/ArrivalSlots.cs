@@ -11,6 +11,7 @@ namespace LightRaiders
     /// point is used anyway. The owner cannot see Raiders in the destination Layer
     /// before arriving, so it may predict the plain exit point where the server
     /// picks a slot; the next reconcile corrects that small offset.
+    /// Choir bodies never block a Raider, so they never take a slot either.
     /// Only colliders of the mover's own NetworkManager (or non-networked
     /// geometry) block a slot: tests run several managers in one physics scene,
     /// where the owner's copy of the mover - already teleported by prediction -
@@ -47,7 +48,8 @@ namespace LightRaiders
 
         private static bool Blocked(Vector3 a, Vector3 b, float radius, NetworkObject mover)
         {
-            int count = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlaps, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapCapsuleNonAlloc(a, b, radius, _overlaps,
+                Physics.DefaultRaycastLayers & ~PhysicsLayers.ChoirMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 Collider hit = _overlaps[i];
