@@ -39,6 +39,7 @@ namespace LightRaiders
         private Patrol _patrol;
         private Vector3 _patrolOffset;
         private bool _seeksRaiders;
+        private GuardPost? _guard;
         private int _patrolLayer;
         private readonly WayBack<Door> _wayBack = new WayBack<Door>();
         private readonly List<Vector3> _refugeDoors = new List<Vector3>();
@@ -63,14 +64,17 @@ namespace LightRaiders
         /// Call before the unit is spawned. The members of a group share <paramref name="patrol"/>, and
         /// <paramref name="patrolOffset"/> is this one's place in it. Without a patrol the unit stands still until
         /// it notices someone. One that seeks Raiders heads for the nearest in its Layer instead, noticed or not, and
-        /// patrols when there is none.
+        /// patrols when there is none. With a <paramref name="guard"/> it does neither until that runs out: it walks
+        /// there and waits.
         /// </summary>
-        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default, bool seeksRaiders = false)
+        public void ServerAssign(ChoirGroup group, Patrol patrol = null, Vector3 patrolOffset = default,
+            bool seeksRaiders = false, GuardPost? guard = null)
         {
             Group = group;
             _patrol = patrol;
             _patrolOffset = patrolOffset;
             _seeksRaiders = seeksRaiders;
+            _guard = guard;
         }
 
         /// <summary>Call before the unit is spawned, for it to appear in a glow that everyone can see.</summary>
@@ -82,6 +86,13 @@ namespace LightRaiders
         /// <summary>One tick of what the unit does while it hunts nobody. A unit that a hunt led out of its route's Layer goes back the way it came.</summary>
         public void PatrolStep(NavMeshWalker walker)
         {
+            // In another Layer it first has to find its way back, as below.
+            if (_guard is GuardPost post && base.TimeManager.Tick < post.UntilTick && LayerMember.ServerLayerOf(this) == _patrolLayer)
+            {
+                walker.StepToward(new Vector3(post.X, transform.position.y, post.Z) + _patrolOffset);
+                return;
+            }
+
             if (_seeksRaiders && TryFindNearestRaider(out Vector3 raider))
             {
                 walker.StepToward(raider + _patrolOffset);
@@ -167,6 +178,7 @@ namespace LightRaiders
             // Pooled instances are reused.
             _wayBack.Clear();
             _manifests = false;
+            _guard = null;
             IsReinforcement = false;
         }
 

@@ -16,6 +16,13 @@ namespace LightRaiders.Core
         public const double BudgetPerExtraRaider = 0.5;
         public const int MaxSquadSize = 3;
         public const int UnitCap = 45;
+        /// <summary>The share of the live budget that an Exfil call sends to the site.</summary>
+        public const double ExfilWaveBudgetShare = 0.5;
+        /* The PRD fixes neither of these two. */
+        /// <summary>Over how many of the manifest points nearest to a place the groups sent there are spread.</summary>
+        public const int ReinforcementSites = 3;
+        /// <summary>How far from the site the groups of a wave after the first one wait.</summary>
+        public const float ExfilWaveSpreadMeters = 4f;
 
         /// <summary>How long a unit glows before it can move or attack.</summary>
         public const double ManifestSeconds = 1.5;

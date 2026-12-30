@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -146,6 +147,25 @@ namespace LightRaiders.Tests
                 sceneObject.transform.SetParent(map.transform);
             _sceneObjects.Add(map);
             map.AddComponent<ChoirNavMesh>().SetNetworkManager(server);
+        }
+
+        /// <summary>A director whose groups all walk one route.</summary>
+        protected void AddDirector(NetworkManager server, string[] prefabPaths, PatrolRoute route, params Vector3[] positions)
+        {
+            ManifestPoint[] points = positions.Select(position =>
+            {
+                GameObject point = new GameObject("TestManifestPoint");
+                _sceneObjects.Add(point);
+                point.transform.position = position;
+                point.AddComponent<LayerInfo>();
+                ManifestPoint manifestPoint = point.AddComponent<ManifestPoint>();
+                manifestPoint.Configure(route);
+                return manifestPoint;
+            }).ToArray();
+
+            EscalationDirector director = server.gameObject.AddComponent<EscalationDirector>();
+            director.Configure(prefabPaths.Select(LoadPrefab).ToArray(), points);
+            director.SetNetworkManager(server);
         }
 
         protected PatrolRoute CreateRoute(params Vector3[] waypoints)

@@ -50,6 +50,9 @@ namespace LightRaiders
         /// <summary>Raiders in play or waiting to respawn.</summary>
         public int Raiders => _raid.Raiders;
 
+        /// <summary>Server: an idle Exfil site has just been called.</summary>
+        public void ServerCallExfil() => _raid.CallExfil();
+
         public void SetNetworkManager(NetworkManager networkManager)
         {
             _networkManager = networkManager;

@@ -47,18 +47,46 @@ namespace LightRaiders
         /// Brings units a song or a wave calls for (#60, #62): outside the live budget, inside the cap, manifesting
         /// off every screen as near to <paramref name="near"/> as the map allows, and heading for the Raiders.
         /// </summary>
+        /// <param name="guard">Where they wait before they head for the Raiders.</param>
+        /// <param name="group">Its place among the groups sent together.</param>
         /// <returns>How many came.</returns>
-        public int ServerReinforce(ChoirRank rank, int count, Vector3 near)
+        public int ServerReinforce(ChoirRank rank, int count, Vector3 near, GuardPost? guard = null, int group = 0)
         {
-            if (_director == null)
+            if (!TryGetDirector())
                 return 0;
 
             int room = Director.RoomFor(count, _raid.Spawned<ChoirUnit>().Count);
-            if (room == 0 || !_director.TryPickReinforcementSite(near.x, near.z, RaidersInPlay(), out int site))
+            if (room == 0 || !_director.TryPickReinforcementSite(near.x, near.z, RaidersInPlay(), out int site, group))
                 return 0;
 
-            Manifest(new Manifestation(rank, room, site, seeksRaiders: true), isReinforcement: true);
+            Manifest(new Manifestation(rank, room, site, seeksRaiders: true, guard), isReinforcement: true);
             return room;
+        }
+
+        /// <summary>
+        /// Sends the wave of an Exfil called at <paramref name="site"/> (#62): reinforcements that wait around it until
+        /// it departs.
+        /// </summary>
+        public void ServerSendWave(Vector3 site, uint departTick)
+        {
+            if (!TryGetDirector())
+                return;
+
+            IReadOnlyList<(ChoirRank Rank, int Count)> wave = _director.PickWave(_raid.Escalation, _raid.Raiders);
+            for (int i = 0; i < wave.Count; i++)
+            {
+                // A Dominion is too slow to come from anywhere but the nearest point and still beat the departure.
+                int turn = wave[i].Rank == ChoirRank.Dominion ? 0 : i;
+                ServerReinforce(wave[i].Rank, wave[i].Count, site, GuardPost.Around(site.x, site.z, i, departTick), turn);
+            }
+        }
+
+        private bool TryGetDirector()
+        {
+            if (!_hooked || !_raid.InProgress)
+                return false;
+            _director ??= CreateDirector();
+            return true;
         }
 
         private void Start() => TryHook();
@@ -118,7 +146,7 @@ namespace LightRaiders
             ManifestPoint point = _points[group.Site];
             NetworkObject prefab = _unitPrefabs.First(candidate => candidate.GetComponent<ChoirUnit>().Rank == group.Rank);
             ChoirSpawner.SpawnGroup(_networkManager, prefab, group.Count, point.transform.position, point.LayerId, point.Route,
-                group.SeeksRaiders, manifests: true, isReinforcement: isReinforcement);
+                group.SeeksRaiders, manifests: true, isReinforcement: isReinforcement, guard: group.Guard);
         }
     }
 }
