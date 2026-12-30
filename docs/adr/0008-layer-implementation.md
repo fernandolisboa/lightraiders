@@ -12,7 +12,7 @@ ADR-0004 made every interior a discrete Layer: a space connected to the rest of 
   - a `LayerMember`, which holds a server-written Layer id that is replicated to clients for the HUD;
   - a `NetworkObserver` holding the condition.
 - **Visibility rule:** a connection observes an object only when the object's Layer equals the connection's Layer.
-- **`LayerService`** is a server-side component that sits beside each NetworkManager. It records each connection's Layer, and it is the single entry point for moving a Raider between Layers. Every move rebuilds observers.
+- **`LayerService`** is a server-side component that sits beside each NetworkManager. It records each connection's Layer, and it is the single entry point for moving a Raider, or a Choir unit (#59), between Layers. Every move rebuilds observers.
 - **Inheriting Layers:** objects spawned by a Layer-bound object inherit its Layer. Projectiles take the shooter's Layer; a loot bag takes the dead Raider's.
 - **Effect:** players in other Layers do not replicate at all. This is the anti-wallhack freebie the vertical-slice plan counts on.
 

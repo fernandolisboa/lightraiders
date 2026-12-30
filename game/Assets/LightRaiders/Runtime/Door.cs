@@ -61,6 +61,10 @@ namespace LightRaiders
         public Vector3 FindArrivalPosition(float capsuleRadius, float capsuleHeight, NetworkObject mover)
             => ArrivalSlots.Find(ExitPosition, transform.right, transform.forward, capsuleRadius, capsuleHeight, mover);
 
+        /// <summary>Like <see cref="FindArrivalPosition"/>, but fails when every slot is taken.</summary>
+        public bool TryFindArrivalPosition(float capsuleRadius, float capsuleHeight, NetworkObject mover, out Vector3 position)
+            => ArrivalSlots.TryFind(ExitPosition, transform.right, transform.forward, capsuleRadius, capsuleHeight, mover, out position);
+
         /// <summary>
         /// The nearest linked door within reach of <paramref name="position"/>, or
         /// null. Deterministic for a given scene and position, which prediction needs.

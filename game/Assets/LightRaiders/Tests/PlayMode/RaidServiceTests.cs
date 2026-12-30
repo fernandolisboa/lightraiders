@@ -166,7 +166,7 @@ namespace LightRaiders.Tests
             yield return Join(client);
 
             NetworkObject raider = ServerRaiderOf(client);
-            _server.GetComponent<LayerService>().ServerMoveRaider(raider, InteriorLayer);
+            _server.GetComponent<LayerService>().ServerMove(raider, InteriorLayer);
             yield return JumpOnServer(client);
             Assert.That(announcements.LastRank, Is.Null, "A rank was announced before it unlocked.");
             yield return JumpOnServer(client);

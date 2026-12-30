@@ -15,34 +15,50 @@ namespace LightRaiders
         public const float EyeHeight = 1f;
 
         private static readonly RaycastHit[] _hits = new RaycastHit[32];
-        private static readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
+        private static readonly List<NetworkObject> _all = new List<NetworkObject>();
 
         /// <summary>Fills <paramref name="found"/> with the server's Raiders in the Layer of <paramref name="of"/>.</summary>
         public static void RaidersInLayerOf(NetworkBehaviour of, List<NetworkObject> found)
         {
-            found.Clear();
+            AllRaiders(of, found);
             int layer = LayerMember.ServerLayerOf(of);
-            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            for (int i = found.Count - 1; i >= 0; i--)
             {
-                foreach (NetworkObject owned in connection.Objects)
-                {
-                    if (owned != null && owned.GetComponent<Raider>() != null && LayerMember.ServerLayerOf(owned) == layer)
-                        found.Add(owned);
-                }
+                if (LayerMember.ServerLayerOf(found[i]) != layer)
+                    found.RemoveAt(i);
             }
         }
 
-        /// <summary>Fills <paramref name="raiders"/> with every Raider in the unit's Layer.</summary>
-        public static void PerceiveRaiders(NetworkBehaviour unit, List<PerceivedRaider> raiders)
+        /// <summary>
+        /// Fills <paramref name="raiders"/> with every Raider in the unit's Layer, and every one who left it through a
+        /// door, at that door.
+        /// </summary>
+        public static void PerceiveRaiders(ChoirUnit unit, List<PerceivedRaider> raiders)
         {
             raiders.Clear();
             Vector3 position = unit.transform.position;
-            RaidersInLayerOf(unit, _inLayer);
+            int layer = LayerMember.ServerLayerOf(unit);
+            AllRaiders(unit, _all);
             Health health = unit.GetComponent<Health>();
             uint tick = unit.TimeManager.Tick;
+            RaidService raid = unit.NetworkManager.GetComponent<RaidService>();
+            float escalation = raid != null ? raid.Escalation : 0f;
 
-            foreach (NetworkObject owned in _inLayer)
+            foreach (NetworkObject owned in _all)
             {
+                LayerMember member = owned.GetComponent<LayerMember>();
+                if ((member != null ? member.ServerLayer : LayerMember.Surface) != layer)
+                {
+                    Door door = member != null ? member.ServerExitDoor(layer) : null;
+                    if (door == null || door.Linked == null)
+                        continue;
+
+                    Vector3 at = door.transform.position - position;
+                    bool canFollow = DoorRule.Admits(unit.Rank, LayerInfo.KindOf(door.Linked.LayerId), escalation);
+                    raiders.Add(PerceivedRaider.Gone(owned.ObjectId, at.x, at.z, canFollow));
+                    continue;
+                }
+
                 Vector3 raider = owned.transform.position;
                 raiders.Add(new PerceivedRaider(
                     owned.ObjectId, raider.x - position.x, raider.z - position.z,
@@ -52,25 +68,49 @@ namespace LightRaiders
             }
         }
 
+        private static void AllRaiders(NetworkBehaviour of, List<NetworkObject> found)
+        {
+            found.Clear();
+            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            {
+                foreach (NetworkObject owned in connection.Objects)
+                {
+                    if (owned != null && owned.GetComponent<Raider>() != null)
+                        found.Add(owned);
+                }
+            }
+        }
+
         /// <summary>A unit looks once per tick, before or after that tick's shots. Tick 0 means never.</summary>
         private static bool IsSinceLastLook(uint eventTick, uint tick) => eventTick != 0 && tick - eventTick <= 1;
 
-        private static bool HasLineOfSight(Vector3 from, Vector3 to)
+        /// <summary>Whether nothing hides one point of the floor from another at eye height.</summary>
+        public static bool HasLineOfSight(Vector3 from, Vector3 to)
         {
-            Vector3 eye = from + Vector3.up * EyeHeight;
-            Vector3 toTarget = to + Vector3.up * EyeHeight - eye;
+            Vector3 toTarget = to - from;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            return CoverDistance(from, toTarget.normalized, distance) >= distance;
+        }
 
-            int count = Physics.RaycastNonAlloc(eye, toTarget.normalized, _hits, toTarget.magnitude,
+        /// <summary>
+        /// How far along a flat direction the nearest cover stands, at eye height, or <paramref name="maxMeters"/>
+        /// when there is none that close.
+        /// </summary>
+        public static float CoverDistance(Vector3 from, Vector3 direction, float maxMeters)
+        {
+            int count = Physics.RaycastNonAlloc(from + Vector3.up * EyeHeight, direction, _hits, maxMeters,
                 Physics.DefaultRaycastLayers & ~PhysicsLayers.ChoirMask, QueryTriggerInteraction.Ignore);
+            float nearest = maxMeters;
             for (int i = 0; i < count; i++)
             {
-                /* Only world geometry hides a Raider, as in Projectile. This also skips the bodies that other
+                /* Only world geometry is cover, as in Projectile. This also skips the bodies that other
                  * in-process peers keep in the same physics scene (PlayMode harness). */
-                if (_hits[i].collider.GetComponentInParent<NetworkObject>() == null)
-                    return false;
+                if (_hits[i].distance < nearest && _hits[i].collider.GetComponentInParent<NetworkObject>() == null)
+                    nearest = _hits[i].distance;
             }
 
-            return true;
+            return nearest;
         }
     }
 }

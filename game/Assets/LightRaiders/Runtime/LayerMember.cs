@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
 
@@ -21,6 +22,9 @@ namespace LightRaiders
          * the spawn-time observer rebuild then reads this field. */
         private int _serverLayer = Surface;
 
+        /* The door this object last left each Layer by: the trail the Choir follows (#59). */
+        private readonly Dictionary<int, Door> _exits = new Dictionary<int, Door>();
+
         /// <summary>Server-side truth. Only meaningful on the server.</summary>
         public int ServerLayer => _serverLayer;
 
@@ -39,6 +43,15 @@ namespace LightRaiders
             if (IsServerInitialized)
                 _layer.Value = layer;
         }
+
+        /// <summary>Remembers that this object left the door's Layer through it.</summary>
+        public void ServerRecordExit(Door door) => _exits[door.LayerId] = door;
+
+        /// <summary>The door this object last left <paramref name="layer"/> by, or null if it never did.</summary>
+        public Door ServerExitDoor(int layer) => _exits.TryGetValue(layer, out Door door) ? door : null;
+
+        /// <summary>Call when this object leaves a Layer by other means: the door it once took no longer leads to it.</summary>
+        public void ServerForgetExit(int layer) => _exits.Remove(layer);
 
         /// <summary>Server Layer of the object that owns <paramref name="component"/>; Surface when it has no LayerMember.</summary>
         public static int ServerLayerOf(UnityEngine.Component component)
@@ -64,6 +77,7 @@ namespace LightRaiders
         {
             // Pooled instances are reused: never let a previous life's Layer leak into the next spawn.
             _serverLayer = Surface;
+            _exits.Clear();
         }
     }
 }

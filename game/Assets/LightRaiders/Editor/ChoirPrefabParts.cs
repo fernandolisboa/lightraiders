@@ -1,0 +1,92 @@
+using System;
+using FishNet.Editing;
+using FishNet.Object;
+using LightRaiders.Core;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LightRaiders.Editor
+{
+    /// <summary>What the graybox prefabs of every Choir rank share.</summary>
+    internal static class ChoirPrefabParts
+    {
+        /// <summary>A networked, hostile, damageable Choir unit that drops Remnants and replicates its movement.</summary>
+        public static GameObject CreateRoot(string name, ChoirRank rank, int maxHealth)
+        {
+            SessionAssetPaths.EnsureAllFolders();
+            if (LayerMask.LayerToName(PhysicsLayers.Choir) != "Choir")
+                throw new InvalidOperationException("Physics layer " + PhysicsLayers.Choir + " must be named 'Choir' in the TagManager.");
+
+            GameObject root = new GameObject(name);
+            // NetworkObject FIRST on the root - never rely on FishNet's add-on-demand fallback.
+            root.AddComponent<NetworkObject>();
+            LayerScopingGenerator.AddLayerScoping(root);
+
+            Health health = root.AddComponent<Health>();
+            SetField(health, "_side", side => side.enumValueIndex = (int)Side.Hostile);
+            // The Shield is the player's bar (CONTEXT.md).
+            SetField(health, "_maxShield", max => max.intValue = 0);
+            SetField(health, "_maxHealth", max => max.intValue = maxHealth);
+
+            ChoirUnit unit = root.AddComponent<ChoirUnit>();
+            unit.SetRank(rank);
+            NetworkObject remnantPrefab = LoadPrefab(SessionAssetPaths.ChoirRemnantPrefab, "ChoirRemnantPrefabGenerator");
+            SetField(unit, "_remnantPrefab", prefab => prefab.objectReferenceValue = remnantPrefab);
+
+            // Units move, and turn to face their targets.
+            ProjectilePrefabGenerator.AddNetworkTransform(root);
+            return root;
+        }
+
+        /// <summary>A visible piece on the Choir physics layer, with its collider.</summary>
+        public static GameObject CreatePart(GameObject root, PrimitiveType shape, string name, Material material)
+        {
+            GameObject part = GameObject.CreatePrimitive(shape);
+            part.name = name;
+            part.layer = PhysicsLayers.Choir;
+            part.transform.SetParent(root.transform);
+            part.GetComponent<Renderer>().sharedMaterial = material;
+            return part;
+        }
+
+        /// <summary>The light that shows a wind-up: no collider, hidden until the unit attacks.</summary>
+        public static Transform CreateWindUpGlow(GameObject root, Material material, Vector3 position)
+        {
+            GameObject glow = CreatePart(root, PrimitiveType.Sphere, "WindUpGlow", material);
+            Object.DestroyImmediate(glow.GetComponent<Collider>());
+            glow.transform.localPosition = position;
+            glow.SetActive(false);
+            return glow.transform;
+        }
+
+        public static NetworkObject LoadPrefab(string path, string generator)
+        {
+            NetworkObject prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(path);
+            if (prefab == null)
+                throw new InvalidOperationException("Prefab missing at '" + path + "' - " + generator + ".Generate() must run first.");
+            return prefab;
+        }
+
+        public static void Save(GameObject root, string path)
+        {
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            AssetDatabase.SaveAssets();
+
+            RefreshDefaultPrefabsMenu.RebuildDefaultPrefabs();
+        }
+
+        /* Fails loudly on a renamed field: -executeMethod exits 0 on silent partial success. */
+        public static void SetField(Object target, string field, Action<SerializedProperty> write)
+        {
+            SerializedObject serialized = new SerializedObject(target);
+            SerializedProperty property = serialized.FindProperty(field);
+            if (property == null)
+                throw new InvalidOperationException(
+                    target.GetType().Name + " has no serialized field '" + field + "' - update its prefab generator.");
+            write(property);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

@@ -35,6 +35,8 @@ namespace LightRaiders
         private readonly SyncVar<int> _shield = new();
         private readonly SyncVar<int> _health = new();
 
+        private IDamageFilter _filter;
+
         public Side Side => _side;
         public int MaxShield => _maxShield;
         public int MaxHealth => _maxHealth;
@@ -65,6 +67,7 @@ namespace LightRaiders
              * replicate to clients as the SyncVars' initial state. */
             _shield.Value = MaxShield;
             _health.Value = MaxHealth;
+            _filter = GetComponent<IDamageFilter>();
         }
 
         /// <summary>Server: restores the full Shield of a living target; Health is untouched.</summary>
@@ -75,11 +78,12 @@ namespace LightRaiders
         }
 
         /// <summary>
-        /// Applies flat damage server-side: Shield absorbs first, any overflow
-        /// spills into Health, both clamped at zero. A no-op when already dead, so
-        /// Died fires exactly once on the transition to zero.
+        /// Applies damage server-side, less whatever an <see cref="IDamageFilter"/> beside this holds back: Shield
+        /// absorbs first, any overflow spills into Health, both clamped at zero. A no-op when already dead, so
+        /// Died fires exactly once on the transition to zero. <paramref name="from"/> is the direction the hit
+        /// came from, as seen from the target.
         /// </summary>
-        public void ApplyDamageOnServer(int amount, NetworkObject attacker = null)
+        public void ApplyDamageOnServer(int amount, NetworkObject attacker = null, Vector3 from = default)
         {
             if (!IsServerInitialized || amount <= 0 || _health.Value <= 0)
                 return;
@@ -87,7 +91,7 @@ namespace LightRaiders
             LastAttacker = attacker;
             LastDamageTick = base.TimeManager.Tick;
 
-            int remaining = amount;
+            int remaining = _filter != null ? _filter.Filter(amount, attacker, from) : amount;
             if (_shield.Value > 0)
             {
                 int absorbed = Mathf.Min(_shield.Value, remaining);

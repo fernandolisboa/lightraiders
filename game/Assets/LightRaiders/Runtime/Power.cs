@@ -58,15 +58,8 @@ namespace LightRaiders
         private void Update()
         {
             bool windingUp = IsSpawned && State == PowerState.WindingUp;
-            _windUpGlow.gameObject.SetActive(windingUp);
-            if (windingUp)
-                _windUpGlow.localScale = Vector3.one * Mathf.Lerp(MinGlowScale, MaxGlowScale, WindUpProgress());
-        }
-
-        private float WindUpProgress()
-        {
-            uint end = StateStartTick + PowerBrain.WindUpTicks(base.TimeManager.TickRate);
-            return TickProgress.Of(base.TimeManager.Tick, StateStartTick, end);
+            uint windUpTicks = windingUp ? PowerBrain.WindUpTicks(base.TimeManager.TickRate) : 0;
+            WindUpGlow.Draw(_windUpGlow, windingUp, windingUp ? base.TimeManager.Tick : 0, StateStartTick, windUpTicks, MinGlowScale, MaxGlowScale);
         }
 
         private void ServerTick()
@@ -75,7 +68,7 @@ namespace LightRaiders
             if (!IsServerInitialized)
                 return;
 
-            ChoirSenses.PerceiveRaiders(this, _raiders);
+            ChoirSenses.PerceiveRaiders(_unit, _raiders);
             PowerAction action = _brain.Next(base.TimeManager.Tick, _raiders);
             switch (action.Kind)
             {
@@ -85,8 +78,15 @@ namespace LightRaiders
                 case PowerActionKind.Approach:
                     _walker.StepToward(transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
+                case PowerActionKind.Follow:
+                    _unit.Follow(_walker, transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    break;
+                case PowerActionKind.Retreat:
+                    _unit.Retreat(_walker, _brain.Refuges);
+                    break;
                 case PowerActionKind.BeginWindUp:
-                    Face(new Vector3(action.TargetX, 0f, action.TargetZ));
+                    // A Raider at the exact center gives no direction; any facing hits them.
+                    _walker.Face(new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
                 case PowerActionKind.CastBolt:
                     CastBolt();
@@ -100,13 +100,6 @@ namespace LightRaiders
         {
             _state.Value = _brain.State;
             _stateStartTick.Value = _brain.StateStartTick;
-        }
-
-        private void Face(Vector3 direction)
-        {
-            // A Raider at the exact center gives no direction; any facing hits them.
-            if (direction != Vector3.zero)
-                transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         }
 
         private void CastBolt()

@@ -33,6 +33,10 @@ namespace LightRaiders
         };
 
         public static Vector3 Find(Vector3 exit, Vector3 right, Vector3 forward, float capsuleRadius, float capsuleHeight, NetworkObject mover)
+            => TryFind(exit, right, forward, capsuleRadius, capsuleHeight, mover, out Vector3 free) ? free : exit;
+
+        /// <summary>Like <see cref="Find"/>, for a mover that would rather wait than share a slot.</summary>
+        public static bool TryFind(Vector3 exit, Vector3 right, Vector3 forward, float capsuleRadius, float capsuleHeight, NetworkObject mover, out Vector3 free)
         {
             float bottom = capsuleRadius + GroundClearance;
             float top = Mathf.Max(bottom, capsuleHeight - capsuleRadius);
@@ -40,10 +44,14 @@ namespace LightRaiders
             {
                 Vector3 candidate = exit + (right * Offsets[i].x + forward * Offsets[i].y) * Spacing;
                 if (!Blocked(candidate + Vector3.up * bottom, candidate + Vector3.up * top, capsuleRadius, mover))
-                    return candidate;
+                {
+                    free = candidate;
+                    return true;
+                }
             }
 
-            return exit;
+            free = exit;
+            return false;
         }
 
         private static bool Blocked(Vector3 a, Vector3 b, float radius, NetworkObject mover)

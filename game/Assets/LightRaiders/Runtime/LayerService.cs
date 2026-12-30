@@ -9,8 +9,8 @@ namespace LightRaiders
 {
     /// <summary>
     /// Server-side Layer bookkeeping for one NetworkManager (ADR-0008): which
-    /// Layer each connection is in, and the single entry point for moving a
-    /// Raider between Layers. Lives on the NetworkManager GameObject (beside
+    /// Layer each connection is in, and the single entry point for moving an
+    /// object between Layers. Lives on the NetworkManager GameObject (beside
     /// RaiderRespawner) so <see cref="LayerCondition"/> finds it from any
     /// connection. Every Layer change rebuilds observers so clients spawn what
     /// entered their Layer and despawn what left it.
@@ -60,24 +60,24 @@ namespace LightRaiders
         }
 
         /// <summary>
-        /// Moves a Raider (and the connection that owns it) into a Layer, server
-        /// side, and rebuilds observers for both. The Raider's own owner always
-        /// stays an observer because the two Layers change together.
+        /// Moves a Raider (and the connection that owns it), or an object nobody owns such as a Choir unit, into a
+        /// Layer, server side, and rebuilds observers. A Raider's own owner always stays an observer because the two
+        /// Layers change together.
         /// </summary>
-        public void ServerMoveRaider(NetworkObject raider, int layer)
+        public void ServerMove(NetworkObject moved, int layer)
         {
-            if (raider == null || _networkManager == null || !_networkManager.IsServerStarted)
+            if (moved == null || _networkManager == null || !_networkManager.IsServerStarted)
                 return;
 
-            LayerMember member = raider.GetComponent<LayerMember>();
+            LayerMember member = moved.GetComponent<LayerMember>();
             if (member != null)
                 member.ServerSetLayer(layer);
 
-            NetworkConnection owner = raider.Owner;
+            NetworkConnection owner = moved.Owner;
             if (owner != null && owner.IsValid)
                 _connectionLayers[owner] = layer;
 
-            RebuildFor(raider, owner);
+            RebuildFor(moved, owner);
         }
 
         /// <summary>
@@ -92,10 +92,10 @@ namespace LightRaiders
             _networkManager.ServerManager.Objects.RebuildObservers(connection);
         }
 
-        private void RebuildFor(NetworkObject raider, NetworkConnection owner)
+        private void RebuildFor(NetworkObject moved, NetworkConnection owner)
         {
             // The moved object: who may see it now.
-            _networkManager.ServerManager.Objects.RebuildObservers(raider);
+            _networkManager.ServerManager.Objects.RebuildObservers(moved);
             // The owner: what it may see now.
             if (owner != null && owner.IsValid)
                 _networkManager.ServerManager.Objects.RebuildObservers(owner);

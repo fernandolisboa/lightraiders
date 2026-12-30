@@ -92,7 +92,7 @@ namespace LightRaiders.Tests
             Assert.IsNotNull(layers, "Harness did not add a LayerService to the server manager.");
 
             // A goes into an interior: A and B stop observing each other; each keeps its own Raider.
-            layers.ServerMoveRaider(raiderAOnServer, InteriorLayer);
+            layers.ServerMove(raiderAOnServer, InteriorLayer);
 
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.FindOnView(clientB.ClientManager.Objects.Spawned, raiderA.ObjectId) == null,
@@ -107,7 +107,7 @@ namespace LightRaiders.Tests
             Assert.That(raiderAOnServer.GetComponent<LayerMember>().ServerLayer, Is.EqualTo(InteriorLayer));
 
             // B follows A into the interior: they observe each other again.
-            layers.ServerMoveRaider(raiderBOnServer, InteriorLayer);
+            layers.ServerMove(raiderBOnServer, InteriorLayer);
 
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.FindOnView(clientB.ClientManager.Objects.Spawned, raiderA.ObjectId) != null
@@ -153,7 +153,7 @@ namespace LightRaiders.Tests
             NetworkSessionHarness.FindOwnedRaider(clientB).GetComponent<RaiderMovement>().SetIntentProvider(new ScriptedRaiderIntentProvider());
             yield return _harness.SettleServerRaider(raiderAOnServer);
 
-            server.GetComponent<LayerService>().ServerMoveRaider(raiderAOnServer, InteriorLayer);
+            server.GetComponent<LayerService>().ServerMove(raiderAOnServer, InteriorLayer);
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.FindOnView(clientB.ClientManager.Objects.Spawned, raiderA.ObjectId) == null,
                 "Client B still observes A after A changed Layer.",

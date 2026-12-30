@@ -41,9 +41,11 @@ namespace LightRaiders.Editor
             DummyTargetPrefabGenerator.Generate();
             LootBagPrefabGenerator.Generate();
             RaiderPrefabGenerator.Generate();
-            // Before the Power, which wires a reference to it.
+            // Before the Choir units, which wire a reference to it.
             ChoirRemnantPrefabGenerator.Generate();
             PowerPrefabGenerator.Generate();
+            ChoristerPrefabGenerator.Generate();
+            DominionPrefabGenerator.Generate();
             WaygatePrefabGenerator.Generate();
             ExfilSitePrefabGenerator.Generate();
             HatchPrefabGenerator.Generate();

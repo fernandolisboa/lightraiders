@@ -174,5 +174,37 @@ namespace LightRaiders.Tests
 
             Assert.That(new[] { action.TargetX, action.TargetZ }, Is.EqualTo(new[] { 8f, 0f }));
         }
+
+        [Test]
+        public void ATargetWhoTookADoor_IsFollowedThroughIt()
+        {
+            var brain = NewBrain();
+            brain.Next(100, new[] { Visible(5, 0) });
+            brain.Next(115, Nobody);
+
+            PowerAction action = brain.Next(116, new[] { PerceivedRaider.Gone(1, 3, -2, canFollow: true) });
+
+            Assert.That(action.Kind, Is.EqualTo(PowerActionKind.Follow));
+            Assert.That(new[] { action.TargetX, action.TargetZ }, Is.EqualTo(new[] { 3f, -2f }));
+        }
+
+        [Test]
+        public void ATargetInRefuge_IsKeptAwayFrom_ThenWaitedOut()
+        {
+            var brain = NewBrain();
+            brain.Next(100, new[] { Visible(5, 0) });
+            brain.Next(115, Nobody);
+
+            Assert.That(brain.Next(116, new[] { PerceivedRaider.Gone(1, 5, 0, canFollow: false) }).Kind,
+                Is.EqualTo(PowerActionKind.Retreat));
+            Assert.That(brain.Refuges.Count, Is.EqualTo(1));
+
+            // Far enough: it neither retreats nor goes back to a route that might pass the door.
+            for (uint tick = 117; tick < 500; tick++)
+            {
+                Assert.That(brain.Next(tick, new[] { PerceivedRaider.Gone(1, 16, 0, canFollow: false) }).Kind,
+                    Is.EqualTo(PowerActionKind.None));
+            }
+        }
     }
 }

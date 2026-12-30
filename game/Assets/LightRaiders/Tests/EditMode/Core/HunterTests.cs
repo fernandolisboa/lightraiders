@@ -116,5 +116,77 @@ namespace LightRaiders.Tests
 
             Assert.That(Look(NewHunter(group), 101, squad), Is.EqualTo(1));
         }
+
+        private static PerceivedRaider Followable(int id, float x) => PerceivedRaider.Gone(id, x, 0, canFollow: true);
+
+        private static PerceivedRaider Refuge(int id, float x) => PerceivedRaider.Gone(id, x, 0, canFollow: false);
+
+        [Test]
+        public void ADoorTaken_ByARaiderNobodyNoticed_LeadsNowhere()
+        {
+            Assert.That(Look(NewHunter(new ChoirGroup()), 100, Followable(1, 3)), Is.EqualTo(Nobody));
+        }
+
+        [Test]
+        public void ARaiderBehindADoor_StaysKnown_ForAsLongAsTheyAreThere_ThenFiveSecondsMore()
+        {
+            var hunter = NewHunter(new ChoirGroup());
+            Look(hunter, 100, Seen(1, 10));
+
+            for (uint tick = 101; tick <= 101 + 2 * MemoryTicks; tick++)
+                Assert.That(Look(hunter, tick, Followable(1, 10)), Is.EqualTo(1));
+
+            uint left = 101 + 2 * MemoryTicks;
+            Assert.That(Look(hunter, left + MemoryTicks, Hidden(1, 10)), Is.EqualTo(1));
+            Assert.That(Look(hunter, left + MemoryTicks + 1, Hidden(1, 10)), Is.EqualTo(Nobody));
+        }
+
+        [Test]
+        public void ARaiderBehindADoor_IsNeverAttackable_HoweverCloseTheDoor()
+        {
+            var hunter = NewHunter(new ChoirGroup());
+            Look(hunter, 100, Seen(1, 1));
+            PerceivedRaider[] behind = { Followable(1, 1) };
+
+            hunter.Notice(101, behind);
+            Assert.That(hunter.TryPickTarget(101, behind, out _, out bool canAttack), Is.True);
+            Assert.That(canAttack, Is.False);
+        }
+
+        [Test]
+        public void ARaiderInThisLayer_ComesBeforeOneBehindADoor_EvenFartherAndAlreadyHunted()
+        {
+            var group = new ChoirGroup();
+            Look(NewHunter(group), 100, Seen(2, 9));
+            var hunter = NewHunter(group);
+            Look(hunter, 100, Seen(1, 8));
+
+            Assert.That(Look(hunter, 101, Followable(1, 2), Seen(2, 9)), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ARaiderInRefuge_IsNobodysTarget()
+        {
+            var hunter = NewHunter(new ChoirGroup());
+            Look(hunter, 100, Seen(1, 4), Seen(2, 9));
+
+            Assert.That(Look(hunter, 101, Refuge(1, 4), Seen(2, 9)), Is.EqualTo(2));
+            Assert.That(Look(hunter, 102, Refuge(1, 4)), Is.EqualTo(Nobody));
+        }
+
+        [Test]
+        public void Refuges_AreTheDoorsOfRaidersTheGroupKnows_AndTooCloseWithin15Meters()
+        {
+            var hunter = NewHunter(new ChoirGroup());
+            Look(hunter, 100, Seen(1, 4));
+            PerceivedRaider[] doors = { Refuge(1, 15), Refuge(2, 3) };
+
+            Assert.That(hunter.TryFindRefuges(101, doors, out bool isTooClose), Is.True);
+            Assert.That(isTooClose, Is.True);
+            Assert.That(hunter.Refuges.Count, Is.EqualTo(1), "A door taken by a stranger is nothing to avoid.");
+
+            Assert.That(hunter.TryFindRefuges(101, new[] { Refuge(1, 15.1f) }, out isTooClose), Is.True);
+            Assert.That(isTooClose, Is.False);
+        }
     }
 }
