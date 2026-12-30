@@ -86,7 +86,6 @@ namespace LightRaiders.Editor
         private static readonly Vector2[] ManifestSlots = { new Vector2(-16f, 16f), new Vector2(16f, 16f), new Vector2(-16f, -16f), new Vector2(16f, -16f) };
         private static readonly Vector2[] UndercroftManifestSlots = { new Vector2(-50f, 0f), new Vector2(-10f, 0f), new Vector2(30f, 0f) };
         private static readonly Vector2[] UndercroftWaypoints = { new Vector2(-55f, 0f), new Vector2(55f, 0f) };
-        /* The ranks that exist so far. The Escalation director skips the others. */
         private static readonly string[] ChoirPrefabs = { SessionAssetPaths.ChoristerPrefab, SessionAssetPaths.PowerPrefab,
             SessionAssetPaths.DominionPrefab, SessionAssetPaths.HeraldPrefab, SessionAssetPaths.ThronePrefab };
 

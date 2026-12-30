@@ -90,6 +90,13 @@ namespace LightRaiders
             return true;
         }
 
+        /// <summary>Server: the raid is over, and its call with it. The next raid makes its own.</summary>
+        public void ServerCancelCall()
+        {
+            if (_state.Value == ExfilState.Called)
+                _state.Value = ExfilState.Idle;
+        }
+
         /// <summary>A call is loud (#62): it raises Escalation and, on maps the Choir populates, sends a wave here.</summary>
         private void BringTheChoir()
         {

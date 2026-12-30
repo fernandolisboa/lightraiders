@@ -68,6 +68,10 @@ _Avoid_: Tunnels, sewers, underground, catacombs
 A fixed teleporter linking two points on a map. Only 1–3 exist per map, and any player's use puts that gate on a shared cooldown.
 _Avoid_: Teleporter, portal
 
+**Fallen**:
+A Raider who died after a Throne had manifested: out until the raid ends. Before the first Throne, a death only costs a respawn.
+_Avoid_: Eliminated, spectator
+
 ## The Choir
 
 **The Choir**:
@@ -87,7 +91,7 @@ A fragile flying unit that avoids combat and sings to summon reinforcements, fee
 A slow, heavily armored ground unit with a devastating beam attack. Its armor plates have weak points.
 
 **Throne**:
-A rare floating elite that manifests only at high Escalation and actively hunts players. The reason raids end.
+A rare floating elite that manifests only at high Escalation and actively hunts players, through any door but that of a Small interior. From the first one on, death is final. The reason raids end.
 
 **Virtue / Principality / Seraph**:
 Reserved post-slice ranks: Virtues (support/healers), Principalities (zone commanders), a Seraph (eventual raid-boss-tier event).

@@ -48,6 +48,8 @@ namespace LightRaiders
         private NetworkManager _networkManager;
 
         private readonly List<NetworkConnection> _raiders = new List<NetworkConnection>();
+        /* Those in the raid who heard of the Throne. A list, because a connection's hash changes when it closes. */
+        private readonly List<NetworkConnection> _toldDeathIsFinal = new List<NetworkConnection>();
         private Raid _raid = new Raid();
         private bool _hooked;
 
@@ -115,29 +117,46 @@ namespace LightRaiders
             if (tick.Reset)
             {
                 ClearChoir();
+                foreach (NetworkObject site in Spawned<ExfilSite>())
+                    site.GetComponent<ExfilSite>().ServerCancelCall();
                 ExtractionService extraction = ExtractionService.Of(_networkManager);
                 if (extraction != null)
                     extraction.ServerRaidEnded();
             }
 
             foreach (ChoirRank rank in tick.Unlocked)
-                Announce(new RankUnlockedBroadcast { Rank = rank });
+            {
+                foreach (NetworkConnection raider in _raiders)
+                    _networkManager.ServerManager.Broadcast(raider, new RankUnlockedBroadcast { Rank = rank });
+            }
+
+            TellDeathIsFinal();
 
             if (Debug.isDebugBuild)
                 BroadcastDebug();
         }
 
-        /// <summary>Call when a Throne manifests: everyone in the raid hears of it, in every Layer.</summary>
+        /// <summary>Call when a Throne manifests: everyone in the raid hears of it on the next tick, in every Layer.</summary>
         public void ServerThroneManifested()
         {
             _raid.ThroneManifested();
-            Announce(new ThroneManifestedBroadcast());
+            _toldDeathIsFinal.Clear();
         }
 
-        private void Announce<T>(T message) where T : struct, IBroadcast
+        /// <summary>Also tells whoever enters later, before they lose their Raider to a rule they never heard of.</summary>
+        private void TellDeathIsFinal()
         {
+            _toldDeathIsFinal.RemoveAll(raider => !_raiders.Contains(raider));
+            if (!DeathIsFinal)
+                return;
+
             foreach (NetworkConnection raider in _raiders)
-                _networkManager.ServerManager.Broadcast(raider, message);
+            {
+                if (_toldDeathIsFinal.Contains(raider))
+                    continue;
+                _toldDeathIsFinal.Add(raider);
+                _networkManager.ServerManager.Broadcast(raider, new ThroneManifestedBroadcast());
+            }
         }
 
         /// <summary>Fills <see cref="_raiders"/>: those in play first, then those waiting to respawn.</summary>

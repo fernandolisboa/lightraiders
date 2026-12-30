@@ -199,10 +199,7 @@ namespace LightRaiders.Tests
         {
             yield return StartServer();
             NetworkManager client = CreateClient();
-            GameObject announcementsGo = new GameObject("RaidAnnouncements");
-            _sceneObjects.Add(announcementsGo);
-            RaidAnnouncements announcements = announcementsGo.AddComponent<RaidAnnouncements>();
-            announcements.SetNetworkManager(client);
+            RaidAnnouncements announcements = AddAnnouncements(client);
             yield return Join(client);
 
             NetworkObject raider = ServerRaiderOf(client);
@@ -214,6 +211,21 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => announcements.LastRank == ChoirRank.Herald,
                 "The Herald was never announced to a client inside an interior.");
             Assert.That(LayerMember.ServerLayerOf(raider), Is.EqualTo(InteriorLayer));
+        }
+
+        [UnityTest]
+        public IEnumerator ARaiderWhoEntersAfterTheThrone_IsToldThatDeathIsFinal()
+        {
+            yield return StartServer();
+            yield return Join(CreateClient());
+            _raid.ServerThroneManifested();
+            yield return _harness.WaitForServerTicks(_server, 5);
+
+            NetworkManager late = CreateClient();
+            RaidAnnouncements announcements = AddAnnouncements(late);
+            yield return Join(late);
+
+            yield return _harness.WaitUntil(() => announcements.LastRank == ChoirRank.Throne, "The late Raider was never told.");
         }
 
         [UnityTest]
@@ -280,6 +292,15 @@ namespace LightRaiders.Tests
             ExtractionClient extraction = go.AddComponent<ExtractionClient>();
             extraction.SetNetworkManager(client);
             return extraction;
+        }
+
+        private RaidAnnouncements AddAnnouncements(NetworkManager client)
+        {
+            GameObject go = new GameObject("RaidAnnouncements");
+            _sceneObjects.Add(go);
+            RaidAnnouncements announcements = go.AddComponent<RaidAnnouncements>();
+            announcements.SetNetworkManager(client);
+            return announcements;
         }
 
         private RaidDebugOverlay AddOverlay(NetworkManager client)

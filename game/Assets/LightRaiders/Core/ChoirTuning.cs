@@ -48,7 +48,7 @@ namespace LightRaiders.Core
         /// <summary>How far a hunter stays from the door of a Raider it may not follow.</summary>
         public const float RefugeMeters = 15f;
 
-        /// <summary>Half the width of a unit's graybox body: the room it needs on the far side of a door.</summary>
+        /// <summary>The room a unit needs on the far side of a door: about half the width of its graybox body.</summary>
         public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion || rank == ChoirRank.Throne ? 1f : 0.5f;
 
         /// <summary>Rises evenly from none at the start of a raid.</summary>

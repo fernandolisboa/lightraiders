@@ -22,6 +22,8 @@ namespace LightRaiders.Tests
         private const string ExfilPrefabPath = "Assets/LightRaiders/Prefabs/ExfilSite.prefab";
         private const string HatchPrefabPath = "Assets/LightRaiders/Prefabs/Hatch.prefab";
 
+        private const int LethalDamage = 10000;
+
         /* Out of sight and hearing of the Raider, who stands at the origin. */
         private static readonly Vector3 SitePosition = new Vector3(0f, 0f, 30f);
         private static readonly Vector3 ManifestPosition = new Vector3(30f, 0f, 30f);
@@ -91,29 +93,53 @@ namespace LightRaiders.Tests
             AddDirector(server, new[] { ChoristerPrefabPath }, CreateRoute(ManifestPosition, RouteEnd), ManifestPosition);
 
             bool completed = false;
-            hatch.ServerChannelCompleted += (_, _) => completed = true;
             bool sawUnits = false;
             float before = raid.Escalation;
+            hatch.ServerChannelCompleted += (_, _) =>
+            {
+                completed = true;
+                AssertQuiet();
+            };
             Assert.That(hatch.ServerTryStartChannel(raider.Server), Is.True);
             yield return _harness.WaitUntil(() =>
             {
                 // The Raider leaves when the channel ends, and the raid with them.
                 if (!hatch.IsChannelling)
                     return true;
-                // Time alone adds about 0.6 in five seconds.
-                Assert.That(raid.Escalation - before, Is.LessThan(1f));
                 sawUnits |= Units(server).Count > 0;
-                Assert.That(Units(server).Sum(unit => ChoirTuning.Cost(unit.Rank)), Is.LessThanOrEqualTo(ChoirTuning.SoloBudgetAtStart));
+                AssertQuiet();
                 return false;
             }, "The channel never ended.", 15f);
             Assert.That(completed, Is.True, "The channel was cancelled.");
             Assert.That(sawUnits, Is.True, "The director sent nothing, so there was nothing to measure.");
+
+            void AssertQuiet()
+            {
+                // Time alone adds about 0.6 in five seconds.
+                Assert.That(raid.Escalation - before, Is.LessThan(1f));
+                Assert.That(Units(server).Sum(unit => ChoirTuning.Cost(unit.Rank)), Is.LessThanOrEqualTo(ChoirTuning.SoloBudgetAtStart));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ACall_EndsWithItsRaid_SoTheNextOneMakesItsOwn()
+        {
+            NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            RaidService raid = server.GetComponent<RaidService>();
+            yield return _harness.WaitUntil(() => raid.InProgress, "No raid began.");
+            ExfilSite site = Spawn(server, ExfilPrefabPath, SitePosition).GetComponent<ExfilSite>();
+            raid.ServerThroneManifested();
+            Assert.That(site.ServerCall(), Is.True);
+
+            raider.ServerHealth.ApplyDamageOnServer(LethalDamage);
+
+            yield return _harness.WaitUntil(() => !raid.InProgress, "The raid never reset after its only Raider fell.");
+            Assert.That(site.State, Is.EqualTo(ExfilState.Idle), "The next raid would find the Exfil already called.");
         }
 
         private static bool IsAtSite(ChoirUnit unit) =>
             NetworkSessionHarness.PlanarDistance(unit.transform.position, SitePosition) <= ExfilSite.ZoneRadius;
-
-        private static List<ChoirUnit> Units(NetworkManager server) =>
-            server.GetComponent<RaidService>().Spawned<ChoirUnit>().Select(nob => nob.GetComponent<ChoirUnit>()).ToList();
     }
 }

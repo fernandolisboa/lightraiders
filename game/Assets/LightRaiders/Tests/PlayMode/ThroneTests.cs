@@ -16,6 +16,7 @@ namespace LightRaiders.Tests
     public sealed class ThroneTests : ChoirPlayModeTests
     {
         private const string ThronePrefabPath = "Assets/LightRaiders/Prefabs/Throne.prefab";
+        private const string DummyTargetPrefabPath = "Assets/LightRaiders/Prefabs/DummyTarget.prefab";
         private const int ShotDamage = 25;
 
         [UnityTest]
@@ -116,10 +117,39 @@ namespace LightRaiders.Tests
                 Assert.That(LayerMember.ServerLayerOf(throne), Is.EqualTo(LayerMember.Surface), "A Throne entered a Small interior.");
                 return NetworkSessionHarness.PlanarDistance(throne.transform.position, door.transform.position) >= ChoirTuning.RefugeMeters;
             }, "The Throne never cleared the doorstep.", 20f);
+
+            uint end = server.TimeManager.Tick + (uint)(2 * ChoirTuning.MemorySeconds * server.TimeManager.TickRate);
+            yield return _harness.WaitUntil(() =>
+            {
+                Assert.That(NetworkSessionHarness.PlanarDistance(throne.transform.position, door.transform.position),
+                    Is.GreaterThanOrEqualTo(ChoirTuning.RefugeMeters), "The Throne came back to the doorstep.");
+                return server.TimeManager.Tick >= end;
+            }, "Server ticks never advanced.", 30f);
         }
 
         [UnityTest]
-        public IEnumerator Throne_LooksAirborne_ButAFlatShotHitsIt()
+        public IEnumerator Hunt_IsNotKeptOut_ByThoseWhoCrowdTheFarSideOfTheDoor()
+        {
+            NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            Door inside = CreateDoorToRoom(LayerSize.Large).Linked;
+            MakeWalkable(server);
+            yield return TakeDoor(raider);
+            // The Raider stands on the exit point, which leaves only the two corners behind them.
+            Spawn(server, DummyTargetPrefabPath, inside.ExitPosition + new Vector3(ArrivalSlots.Spacing, 0f, ArrivalSlots.Spacing));
+            Spawn(server, DummyTargetPrefabPath, inside.ExitPosition + new Vector3(-ArrivalSlots.Spacing, 0f, ArrivalSlots.Spacing));
+            Physics.SyncTransforms();
+
+            Throne throne = SpawnThrone(server, new Vector3(0f, 0f, 10f));
+            Assert.That(inside.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(ChoirRank.Throne), 2f, throne.NetworkObject, out _), Is.False,
+                "Precondition: no slot should be free.");
+            yield return _harness.WaitUntil(
+                () => LayerMember.ServerLayerOf(throne) == RoomLayer, "The Throne waited at the door.", 20f);
+        }
+
+        [UnityTest]
+        public IEnumerator AFlatShot_HitsTheThrone_ThoughItLooksAirborne()
         {
             NetworkManager server = StartServer(new Vector3(0f, 1f, -8f));
             RaiderHandle raider = new RaiderHandle();

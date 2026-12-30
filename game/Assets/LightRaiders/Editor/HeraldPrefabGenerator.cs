@@ -28,8 +28,10 @@ namespace LightRaiders.Editor
             hitVolume.transform.localPosition = new Vector3(0f, 1f, 0f);
             hitVolume.transform.localScale = new Vector3(0.9f, 1f, 0.9f);
 
-            CreateLook(root, PrimitiveType.Sphere, "Visual", bodyMaterial, new Vector3(0f, 1.8f, 0f), new Vector3(0.8f, 1.1f, 0.8f));
-            CreateLook(root, PrimitiveType.Cylinder, "Trail", bodyMaterial, new Vector3(0f, 0.8f, 0f), new Vector3(0.15f, 0.5f, 0.15f));
+            ChoirPrefabParts.CreateMark(root, PrimitiveType.Sphere, "Visual", bodyMaterial,
+                new Vector3(0f, 1.8f, 0f), new Vector3(0.8f, 1.1f, 0.8f));
+            ChoirPrefabParts.CreateMark(root, PrimitiveType.Cylinder, "Trail", bodyMaterial,
+                new Vector3(0f, 0.8f, 0f), new Vector3(0.15f, 0.5f, 0.15f));
 
             Transform glow = ChoirPrefabParts.CreateWindUpGlow(root, glowMaterial, GlowPosition);
             ChoirPrefabParts.AddManifestGlow(root, glowMaterial);
@@ -37,15 +39,6 @@ namespace LightRaiders.Editor
             ChoirPrefabParts.SetField(herald, "_songGlow", field => field.objectReferenceValue = glow);
 
             ChoirPrefabParts.Save(root, SessionAssetPaths.HeraldPrefab);
-        }
-
-        /// <summary>A visible piece that no shot hits.</summary>
-        private static void CreateLook(GameObject root, PrimitiveType shape, string name, Material material, Vector3 position, Vector3 scale)
-        {
-            GameObject part = ChoirPrefabParts.CreatePart(root, shape, name, material);
-            UnityEngine.Object.DestroyImmediate(part.GetComponent<Collider>());
-            part.transform.localPosition = position;
-            part.transform.localScale = scale;
         }
     }
 }

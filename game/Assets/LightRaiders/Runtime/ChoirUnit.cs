@@ -159,8 +159,10 @@ namespace LightRaiders
         private void TakeDoor(NavMeshWalker walker, Door door)
         {
             Door destination = door.Linked;
-            // With every slot taken, the unit waits at the door.
-            if (!destination.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(_rank), BodyHeight, base.NetworkObject, out Vector3 arrival))
+            // With every slot taken, the unit waits at the door. A Throne does not: a Raider who stands still must not
+            // keep it out, and it blocks nobody.
+            bool isFree = destination.TryFindArrivalPosition(ChoirTuning.BodyRadiusMeters(_rank), BodyHeight, base.NetworkObject, out Vector3 arrival);
+            if (!isFree && _rank != ChoirRank.Throne)
                 return;
 
             transform.SetPositionAndRotation(arrival, Quaternion.LookRotation(destination.transform.forward, Vector3.up));
