@@ -129,6 +129,16 @@ namespace LightRaiders
             return true;
         }
 
+        /// <summary>Server: adds every connection whose dead Raider is still to respawn.</summary>
+        public void AddWaitingTo(List<NetworkConnection> connections)
+        {
+            foreach (PendingRespawn pending in _pending)
+            {
+                if (pending.Owner.IsActive)
+                    connections.Add(pending.Owner);
+            }
+        }
+
         private void DropLootBag(Vector3 position, int layer)
         {
             if (_lootBagPrefab == null)
