@@ -42,7 +42,7 @@ namespace LightRaiders.Core
         public const float RefugeMeters = 15f;
 
         /// <summary>Half the width of a unit's graybox body: the room it needs on the far side of a door.</summary>
-        public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion ? 1f : 0.5f;
+        public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion || rank == ChoirRank.Throne ? 1f : 0.5f;
 
         /// <summary>Rises evenly from none at the start of a raid.</summary>
         public static double SeekingShare(float escalation) => MaxSeekingShare * escalation / MaxEscalation;

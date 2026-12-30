@@ -15,6 +15,12 @@ namespace LightRaiders
         public ChoirRank Rank;
     }
 
+    /// <summary>Server → everyone in the raid: a Throne is here, and from now on death is final.</summary>
+    public struct ThroneManifestedBroadcast : IBroadcast
+    {
+        public byte Unused;
+    }
+
     /// <summary>Server → every client, development builds only: the numbers players never see.</summary>
     public struct RaidDebugBroadcast : IBroadcast
     {
@@ -49,6 +55,8 @@ namespace LightRaiders
         public float Escalation => _raid.Escalation;
         /// <summary>Raiders in play or waiting to respawn.</summary>
         public int Raiders => _raid.Raiders;
+        /// <summary>Whether a Raider who dies now stays out of this raid.</summary>
+        public bool DeathIsFinal => _raid.DeathIsFinal;
 
         public void SetNetworkManager(NetworkManager networkManager)
         {
@@ -99,16 +107,31 @@ namespace LightRaiders
             RaidTick tick = _raid.Tick(_networkManager.TimeManager.TickDelta, inPlay, _raiders.Count - inPlay);
 
             if (tick.Reset)
+            {
                 ClearChoir();
+                ExtractionService extraction = ExtractionService.Of(_networkManager);
+                if (extraction != null)
+                    extraction.ServerRaidEnded();
+            }
 
             foreach (ChoirRank rank in tick.Unlocked)
-            {
-                foreach (NetworkConnection raider in _raiders)
-                    _networkManager.ServerManager.Broadcast(raider, new RankUnlockedBroadcast { Rank = rank });
-            }
+                Announce(new RankUnlockedBroadcast { Rank = rank });
 
             if (Debug.isDebugBuild)
                 BroadcastDebug();
+        }
+
+        /// <summary>Call when a Throne manifests: everyone in the raid hears of it, in every Layer.</summary>
+        public void ServerThroneManifested()
+        {
+            _raid.ThroneManifested();
+            Announce(new ThroneManifestedBroadcast());
+        }
+
+        private void Announce<T>(T message) where T : struct, IBroadcast
+        {
+            foreach (NetworkConnection raider in _raiders)
+                _networkManager.ServerManager.Broadcast(raider, message);
         }
 
         /// <summary>Fills <see cref="_raiders"/>: those in play first, then those waiting to respawn.</summary>

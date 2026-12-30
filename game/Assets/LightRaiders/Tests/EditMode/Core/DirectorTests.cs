@@ -201,6 +201,26 @@ namespace LightRaiders.Tests
             Assert.That(FirstRanks(80f, 1, live, AllRanks), Is.All.Null);
         }
 
+        [Test]
+        public void AnotherThrone_ManifestsThreeMinutesAfterAKill_AndTheOthersKeepComing()
+        {
+            const uint died = 1000;
+            const uint returns = died + 180 * TicksPerSecond;
+            Director director = NewDirector(1, AllRanks, FarAway);
+            var live = new List<ChoirRank>();
+            Fill(director, 0, 80f, 1, live);
+            Assert.That(live, Has.Exactly(1).EqualTo(ChoirRank.Throne));
+
+            live.Clear();
+            director.UnitDied(ChoirRank.Throne, died);
+            Fill(director, died, 80f, 1, live);
+            Assert.That(live, Is.Not.Empty.And.No.Member(ChoirRank.Throne));
+            Fill(director, returns - 1, 80f, 1, live);
+            Assert.That(live, Has.No.Member(ChoirRank.Throne), "it came back early");
+            Fill(director, returns, 80f, 1, live);
+            Assert.That(live, Has.Exactly(1).EqualTo(ChoirRank.Throne));
+        }
+
         [TestCase(ChoirRank.Chorister)]
         [TestCase(ChoirRank.Power)]
         [TestCase(ChoirRank.Herald)]

@@ -50,6 +50,25 @@ namespace LightRaiders.Editor
             return part;
         }
 
+        /// <summary>A piece that is only seen: shots pass through it.</summary>
+        public static Transform CreateMark(
+            GameObject root, PrimitiveType shape, string name, Material material, Vector3 position, Vector3 scale)
+        {
+            GameObject mark = CreatePart(root, shape, name, material);
+            Object.DestroyImmediate(mark.GetComponent<Collider>());
+            mark.transform.localPosition = position;
+            mark.transform.localScale = scale;
+            return mark.transform;
+        }
+
+        /// <summary>A mark that stays hidden until the unit shows it.</summary>
+        public static Transform CreateEffect(GameObject root, PrimitiveType shape, string name, Material material, Vector3 scale)
+        {
+            Transform effect = CreateMark(root, shape, name, material, Vector3.zero, scale);
+            effect.gameObject.SetActive(false);
+            return effect;
+        }
+
         /// <summary>The light that shows a wind-up.</summary>
         public static Transform CreateWindUpGlow(GameObject root, Material material, Vector3 position)
             => CreateGlow(root, "WindUpGlow", material, position);
@@ -64,11 +83,9 @@ namespace LightRaiders.Editor
         /// <summary>No collider, and hidden until the unit shows it.</summary>
         private static Transform CreateGlow(GameObject root, string name, Material material, Vector3 position)
         {
-            GameObject glow = CreatePart(root, PrimitiveType.Sphere, name, material);
-            Object.DestroyImmediate(glow.GetComponent<Collider>());
-            glow.transform.localPosition = position;
-            glow.SetActive(false);
-            return glow.transform;
+            Transform glow = CreateEffect(root, PrimitiveType.Sphere, name, material, Vector3.one);
+            glow.localPosition = position;
+            return glow;
         }
 
         public static NetworkObject LoadPrefab(string path, string generator)

@@ -10,7 +10,7 @@ namespace LightRaiders
 {
     /// <summary>
     /// Server-side Raider death consequences: drops a loot bag where a Raider died
-    /// and respawns that Raider at a spawn point after a fixed delay - crucially,
+    /// and, unless death is final by then (#63), respawns that Raider at a spawn point after a fixed delay - crucially,
     /// OWNED by the same connection, so the player's input authority and per-client
     /// camera reattach to the fresh body. A plain MonoBehaviour wired to a
     /// NetworkManager (RaiderCameraRig mould); it does NOT spawn Raiders on connect
@@ -103,7 +103,8 @@ namespace LightRaiders
 
         /// <summary>
         /// Called server-side by a dying Raider's RaiderDeathHandler. Drops a loot
-        /// bag at the death position and schedules the owner's respawn. A null or
+        /// bag at the death position and schedules the owner's respawn, or takes them
+        /// out of the raid once a Throne has manifested. A null or
         /// disconnected owner still gets a bag but no respawn (no connection to give
         /// a fresh Raider to).
         /// </summary>
@@ -114,7 +115,14 @@ namespace LightRaiders
 
             DropLootBag(deathPosition, deathLayer);
 
-            if (owner != null && owner.IsActive)
+            if (owner == null || !owner.IsActive)
+                return;
+
+            RaidService raid = _networkManager.GetComponent<RaidService>();
+            ExtractionService extraction = ExtractionService.Of(_networkManager);
+            if (raid != null && raid.DeathIsFinal && extraction != null)
+                extraction.ServerFall(owner);
+            else
                 _pending.Add(new PendingRespawn { Owner = owner, Tick = _networkManager.TimeManager.Tick + _respawnTicks });
         }
 

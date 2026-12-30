@@ -102,7 +102,7 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void EachRank_UnlocksOnce_AndTheStartingRanksNever()
+        public void EachRankBelowTheThrone_UnlocksOnce_AndTheStartingRanksNever()
         {
             Raid raid = RaidInProgress();
             var unlocked = new List<ChoirRank>();
@@ -110,7 +110,7 @@ namespace LightRaiders.Tests
             for (int second = 0; second < 20 * 60; second++)
                 unlocked.AddRange(raid.Tick(1, inPlay: 1, waiting: 0).Unlocked);
 
-            Assert.That(unlocked, Is.EqualTo(new[] { ChoirRank.Herald, ChoirRank.Dominion, ChoirRank.Throne }));
+            Assert.That(unlocked, Is.EqualTo(new[] { ChoirRank.Herald, ChoirRank.Dominion }));
         }
 
         [Test]
@@ -122,6 +122,36 @@ namespace LightRaiders.Tests
             raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
 
             Assert.That(raid.Tick(200, inPlay: 1, waiting: 0).Unlocked, Is.EqualTo(new[] { ChoirRank.Herald }));
+        }
+
+        [Test]
+        public void Death_IsFinalFromTheFirstThroneOn_UntilTheNextRaid()
+        {
+            Raid raid = RaidInProgress();
+            raid.Tick(12 * 60, inPlay: 1, waiting: 0);
+            Assert.That(raid.Escalation, Is.GreaterThanOrEqualTo(80f));
+            Assert.That(raid.DeathIsFinal, Is.False, "the Throne has not manifested yet");
+
+            raid.ThroneManifested();
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+            Assert.That(raid.DeathIsFinal, Is.True);
+            raid.ThroneManifested();
+            Assert.That(raid.DeathIsFinal, Is.True, "a second Throne changes nothing");
+
+            raid.Tick(TickSeconds, inPlay: 0, waiting: 0);
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+            Assert.That(raid.DeathIsFinal, Is.False);
+        }
+
+        [Test]
+        public void ThroneManifested_DoesNothing_WithoutARaid()
+        {
+            var raid = new Raid();
+
+            raid.ThroneManifested();
+            raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
+
+            Assert.That(raid.DeathIsFinal, Is.False);
         }
 
         [Test]

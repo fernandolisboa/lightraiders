@@ -95,6 +95,8 @@ namespace LightRaiders
             NetworkObject prefab = _unitPrefabs.First(candidate => candidate.GetComponent<ChoirUnit>().Rank == group.Rank);
             ChoirSpawner.SpawnGroup(_networkManager, prefab, group.Count, point.transform.position, point.LayerId, point.Route,
                 group.SeeksRaiders, manifests: true);
+            if (group.Rank == ChoirRank.Throne)
+                _raid.ServerThroneManifested();
         }
     }
 }

@@ -23,17 +23,31 @@ namespace LightRaiders
         public int Remnants;
     }
 
-    /// <summary>Client → server (debug, Phase 2): respawn my extracted Raider.</summary>
+    /// <summary>Server → owner: your Raider died for good, and you are out of this raid.</summary>
+    public struct FallenBroadcast : IBroadcast
+    {
+        public byte Unused;
+    }
+
+    /// <summary>Server → everyone who fell: the raid you fell in is over, so you may rejoin.</summary>
+    public struct FallenReleasedBroadcast : IBroadcast
+    {
+        public byte Unused;
+    }
+
+    /// <summary>Client → server (debug, Phase 2): give me a Raider again.</summary>
     public struct RejoinRequestBroadcast : IBroadcast
     {
         public byte Unused;
     }
 
     /// <summary>
-    /// Server-side extraction path shared by Exfil (#38) and Hatches (#39):
-    /// despawns the Raider everywhere, tells its owner with a broadcast, and
-    /// remembers the connection so a debug rejoin request can bring it back at a
-    /// Surface spawn point (PRD #31 Q4). Real raid-end flow arrives in Phase 5.
+    /// Server-side bookkeeping of who is out of the raid. Extraction, shared by
+    /// Exfil (#38) and Hatches (#39), despawns the Raider everywhere, tells its
+    /// owner with a broadcast, and remembers the connection so a debug rejoin
+    /// request can bring it back at a Surface spawn point (PRD #31 Q4). A final
+    /// death (#63) does the same, but the rejoin waits until that raid is over.
+    /// Real raid-end flow arrives in Phase 5.
     /// Lives beside the NetworkManager, like <see cref="LayerService"/>.
     /// </summary>
     public sealed class ExtractionService : MonoBehaviour
@@ -41,7 +55,9 @@ namespace LightRaiders
         [SerializeField]
         private NetworkManager _networkManager;
 
-        private readonly HashSet<NetworkConnection> _extracted = new HashSet<NetworkConnection>();
+        private readonly HashSet<NetworkConnection> _mayRejoin = new HashSet<NetworkConnection>();
+        /* Out of a raid that is still going on. */
+        private readonly HashSet<NetworkConnection> _fallen = new HashSet<NetworkConnection>();
         private bool _hooked;
         private bool _broadcastRegistered;
 
@@ -79,7 +95,10 @@ namespace LightRaiders
             if (args.ConnectionState == LocalConnectionState.Started)
                 RegisterBroadcast();
             else if (args.ConnectionState == LocalConnectionState.Stopped)
-                _extracted.Clear();
+            {
+                _mayRejoin.Clear();
+                _fallen.Clear();
+            }
         }
 
         private void RegisterBroadcast()
@@ -92,11 +111,11 @@ namespace LightRaiders
 
         private void OnRemoteConnectionState(NetworkConnection connection, RemoteConnectionStateArgs args)
         {
-            if (args.ConnectionState == RemoteConnectionState.Stopped)
-                _extracted.Remove(connection);
+            if (args.ConnectionState != RemoteConnectionState.Stopped)
+                return;
+            _mayRejoin.Remove(connection);
+            _fallen.Remove(connection);
         }
-
-        public bool IsExtracted(NetworkConnection connection) => connection != null && _extracted.Contains(connection);
 
         /// <summary>
         /// Server: extracts one Raider. Despawns it (every observer drops it) and,
@@ -114,15 +133,34 @@ namespace LightRaiders
 
             if (owner != null && owner.IsActive)
             {
-                _extracted.Add(owner);
+                _mayRejoin.Add(owner);
                 _networkManager.ServerManager.Broadcast(owner, new ExtractedBroadcast { Route = route, Remnants = remnants });
             }
         }
 
+        /// <summary>Server: takes the owner of a Raider who died, and is already despawned, out of the raid in progress.</summary>
+        public void ServerFall(NetworkConnection owner)
+        {
+            _fallen.Add(owner);
+            _networkManager.ServerManager.Broadcast(owner, new FallenBroadcast());
+        }
+
+        /// <summary>Server: lets everyone who fell in the raid that just ended rejoin.</summary>
+        public void ServerRaidEnded()
+        {
+            foreach (NetworkConnection fallen in _fallen)
+            {
+                _mayRejoin.Add(fallen);
+                _networkManager.ServerManager.Broadcast(fallen, new FallenReleasedBroadcast());
+            }
+
+            _fallen.Clear();
+        }
+
         private void OnRejoinRequest(NetworkConnection connection, RejoinRequestBroadcast message, Channel channel)
         {
-            // Only an extracted connection may rejoin; anything else is ignored.
-            if (!_extracted.Contains(connection))
+            // Anyone else is in play, waiting to respawn, or out until the raid ends.
+            if (!_mayRejoin.Contains(connection))
                 return;
 
             RaiderRespawner respawner = _networkManager.GetComponent<RaiderRespawner>();
@@ -134,7 +172,7 @@ namespace LightRaiders
 
             // Forget the connection only once it actually has a Raider again.
             if (respawner.RejoinRaider(connection))
-                _extracted.Remove(connection);
+                _mayRejoin.Remove(connection);
         }
 
         /// <summary>The service beside a NetworkManager, or null.</summary>

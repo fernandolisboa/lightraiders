@@ -21,6 +21,7 @@ namespace LightRaiders.Tests
         private const string PowerPrefabPath = "Assets/LightRaiders/Prefabs/Power.prefab";
         private const string ChoristerPrefabPath = "Assets/LightRaiders/Prefabs/Chorister.prefab";
         private const string DominionPrefabPath = "Assets/LightRaiders/Prefabs/Dominion.prefab";
+        private const string ThronePrefabPath = "Assets/LightRaiders/Prefabs/Throne.prefab";
         private const int OtherLayer = 7;
         private const int LethalDamage = 10000;
         private const int StartingBudget = ChoirTuning.SoloBudgetAtStart;
@@ -144,7 +145,57 @@ namespace LightRaiders.Tests
                 "It never went back to its route.");
         }
 
+        [UnityTest]
+        public IEnumerator AThrone_ManifestsOnceAt80_EveryClientHearsOfIt_AndDeathBecomesFinal()
+        {
+            NetworkManager server = StartServer(new Vector3(0f, 1f, 0f), new Vector3(3f, 1f, 0f));
+            RaiderHandle outside = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, outside);
+            RaiderHandle inside = new RaiderHandle();
+            yield return AddNeutralRaider(server, 2, inside);
+            RaidAnnouncements[] heard = { AddAnnouncements(outside.Client), AddAnnouncements(inside.Client) };
+            server.GetComponent<LayerService>().ServerMove(inside.Server, OtherLayer);
+            RaidService raid = server.GetComponent<RaidService>();
+            MakeWalkable(server);
+            AddDirector(server, new[] { ThronePrefabPath }, OffScreen);
+
+            while (raid.Escalation < 70f)
+                yield return Jump(raid, outside.Client);
+            uint twoPeriods = (uint)(2 * ChoirTuning.GroupPeriodSeconds * server.TimeManager.TickRate);
+            yield return _harness.WaitForServerTicks(server, twoPeriods);
+            Assert.That(Units(server), Is.Empty, "A Throne manifested below 80.");
+            Assert.That(raid.DeathIsFinal, Is.False);
+
+            yield return Jump(raid, outside.Client);
+            yield return _harness.WaitUntil(() => Units(server).Count > 0, "No Throne manifested at 80.");
+            Assert.That(raid.DeathIsFinal, Is.True);
+            yield return _harness.WaitUntil(() => heard.All(client => client.LastRank == ChoirRank.Throne), "A client never heard of the Throne.");
+
+            uint end = server.TimeManager.Tick + twoPeriods;
+            yield return _harness.WaitUntil(() =>
+            {
+                Assert.That(Units(server).Count, Is.EqualTo(1), "Only one Throne may be alive.");
+                return server.TimeManager.Tick >= end;
+            }, "Server ticks never advanced.");
+        }
+
         // ----- helpers -----
+
+        private RaidAnnouncements AddAnnouncements(NetworkManager client)
+        {
+            GameObject go = new GameObject("TestAnnouncements");
+            _sceneObjects.Add(go);
+            RaidAnnouncements announcements = go.AddComponent<RaidAnnouncements>();
+            announcements.SetNetworkManager(client);
+            return announcements;
+        }
+
+        private IEnumerator Jump(RaidService raid, NetworkManager client)
+        {
+            float target = raid.Escalation + ChoirTuning.DebugJumpStep;
+            client.ClientManager.Broadcast(new EscalationJumpBroadcast());
+            yield return _harness.WaitUntil(() => raid.Escalation >= target, "The server never applied the debug jump.");
+        }
 
         private void AddDirector(NetworkManager server, string[] prefabPaths, params Vector3[] positions)
         {
