@@ -38,6 +38,20 @@ namespace LightRaiders.Core
             }
         }
 
+        /// <summary>The chance that a corpse of this rank leaves a Choir Remnant.</summary>
+        public static double RemnantDropChance(ChoirRank rank)
+        {
+            switch (rank)
+            {
+                case ChoirRank.Chorister: return 0.1;
+                case ChoirRank.Power:
+                case ChoirRank.Herald:
+                case ChoirRank.Dominion:
+                case ChoirRank.Throne: return 1;
+                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
+            }
+        }
+
         /// <summary>The Escalation from which a rank may appear.</summary>
         public static float UnlocksAt(ChoirRank rank)
         {

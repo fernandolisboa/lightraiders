@@ -19,6 +19,7 @@ namespace LightRaiders.Tests
     [TestFixture]
     public class RaidServiceTests
     {
+        private const string RemnantPrefabPath = "Assets/LightRaiders/Prefabs/ChoirRemnant.prefab";
         private const string DummyTargetPrefabPath = "Assets/LightRaiders/Prefabs/DummyTarget.prefab";
         private const int InteriorLayer = 5;
         private const int LethalDamage = 10000;
@@ -111,6 +112,7 @@ namespace LightRaiders.Tests
             yield return JumpOnServer(client);
             int unitId = SpawnOnServer(asChoir: true).ObjectId;
             int bystanderId = SpawnOnServer(asChoir: false).ObjectId;
+            int remnantId = SpawnRemnantOnServer().ObjectId;
             yield return _harness.WaitForServerTicks(_server, 5);
             Assert.That(IsOnServer(unitId), "The Choir was cleared while a Raider was in play.");
 
@@ -119,6 +121,7 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => !_raid.InProgress, "The raid never reset after the last Raider extracted.");
             Assert.That(_raid.Escalation, Is.EqualTo(0f));
             Assert.That(IsOnServer(unitId), Is.False, "The reset left a Choir unit alive.");
+            Assert.That(IsOnServer(remnantId), Is.False, "The reset left a Choir Remnant on the ground.");
             Assert.That(IsOnServer(bystanderId), "The reset removed something that is not of the Choir.");
 
             yield return _harness.WaitUntil(() => extraction.IsExtracted, "The client never got the Extracted notice.");
@@ -249,6 +252,20 @@ namespace LightRaiders.Tests
 
         private bool IsOnServer(int objectId)
             => NetworkSessionHarness.FindOnView(_server.ServerManager.Objects.Spawned, objectId) != null;
+
+        /// <summary>A Choir Remnant where no Raider stands.</summary>
+        private NetworkObject SpawnRemnantOnServer()
+        {
+            NetworkObject prefab = null;
+#if UNITY_EDITOR
+            prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(RemnantPrefabPath);
+#endif
+            Assert.IsNotNull(prefab, "ChoirRemnant prefab missing - run GenerateAll first.");
+
+            NetworkObject nob = Object.Instantiate(prefab, new Vector3(0f, 0f, 20f), Quaternion.identity);
+            _server.ServerManager.Spawn(nob);
+            return nob;
+        }
 
         /// <summary>A stand-in, marked as a Choir unit or not.</summary>
         private NetworkObject SpawnOnServer(bool asChoir)

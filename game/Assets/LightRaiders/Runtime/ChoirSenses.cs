@@ -15,30 +15,40 @@ namespace LightRaiders
         public const float EyeHeight = 1f;
 
         private static readonly RaycastHit[] _hits = new RaycastHit[32];
+        private static readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
+
+        /// <summary>Fills <paramref name="found"/> with the server's Raiders in the Layer of <paramref name="of"/>.</summary>
+        public static void RaidersInLayerOf(NetworkBehaviour of, List<NetworkObject> found)
+        {
+            found.Clear();
+            int layer = LayerMember.ServerLayerOf(of);
+            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            {
+                foreach (NetworkObject owned in connection.Objects)
+                {
+                    if (owned != null && owned.GetComponent<Raider>() != null && LayerMember.ServerLayerOf(owned) == layer)
+                        found.Add(owned);
+                }
+            }
+        }
 
         /// <summary>Fills <paramref name="raiders"/> with every Raider in the unit's Layer.</summary>
         public static void PerceiveRaiders(NetworkBehaviour unit, List<PerceivedRaider> raiders)
         {
             raiders.Clear();
-            int layer = LayerMember.ServerLayerOf(unit);
             Vector3 position = unit.transform.position;
+            RaidersInLayerOf(unit, _inLayer);
             Health health = unit.GetComponent<Health>();
             uint tick = unit.TimeManager.Tick;
 
-            foreach (NetworkConnection connection in unit.ServerManager.Clients.Values)
+            foreach (NetworkObject owned in _inLayer)
             {
-                foreach (NetworkObject owned in connection.Objects)
-                {
-                    if (owned == null || owned.GetComponent<Raider>() == null || LayerMember.ServerLayerOf(owned) != layer)
-                        continue;
-
-                    Vector3 raider = owned.transform.position;
-                    raiders.Add(new PerceivedRaider(
-                        owned.ObjectId, raider.x - position.x, raider.z - position.z,
-                        inLineOfSight: HasLineOfSight(position, raider),
-                        hasFired: IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
-                        hasHurtUnit: health.LastAttacker == owned && IsSinceLastLook(health.LastDamageTick, tick)));
-                }
+                Vector3 raider = owned.transform.position;
+                raiders.Add(new PerceivedRaider(
+                    owned.ObjectId, raider.x - position.x, raider.z - position.z,
+                    inLineOfSight: HasLineOfSight(position, raider),
+                    hasFired: IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
+                    hasHurtUnit: health.LastAttacker == owned && IsSinceLastLook(health.LastDamageTick, tick)));
             }
         }
 

@@ -1,3 +1,4 @@
+using FishNet.Object;
 using LightRaiders.Core;
 using LightRaiders.Editor;
 using NUnit.Framework;
@@ -24,6 +25,18 @@ namespace LightRaiders.Tests
         {
             GameObject power = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.PowerPrefab);
             Assert.That(power.GetComponent<ChoirUnit>().Rank, Is.EqualTo(ChoirRank.Power));
+        }
+
+        [Test]
+        public void Power_DropsTheChoirRemnantPrefab_AndARaiderCanCarryIt()
+        {
+            GameObject power = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.PowerPrefab);
+            Object dropped = new SerializedObject(power.GetComponent<ChoirUnit>()).FindProperty("_remnantPrefab").objectReferenceValue;
+            GameObject remnant = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.ChoirRemnantPrefab);
+
+            Assert.That(dropped, Is.Not.Null);
+            Assert.That(dropped, Is.EqualTo(remnant.GetComponent<NetworkObject>()));
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponent<RaiderRemnants>(), Is.Not.Null);
         }
 
         [Test]

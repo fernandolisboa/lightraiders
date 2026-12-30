@@ -126,6 +126,14 @@ namespace LightRaiders
                 y += 22f;
             }
 
+            // Choir Remnants (#64) carried.
+            RaiderRemnants remnants = _owned.GetComponent<RaiderRemnants>();
+            if (remnants != null)
+            {
+                GUI.Label(new Rect(10f, y, 400f, 22f), "Choir Remnants: " + remnants.Count);
+                y += 22f;
+            }
+
             // Exfil (#38): every observed site that is counting down or departing.
             Vector3 position = _owned.transform.position;
             foreach (ExfilSite site in ExfilSite.Active)
