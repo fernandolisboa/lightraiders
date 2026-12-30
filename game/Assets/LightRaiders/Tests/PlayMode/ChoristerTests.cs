@@ -32,19 +32,23 @@ namespace LightRaiders.Tests
             Chorister chorister = SpawnPack(server, new Vector3(0f, 0f, 8f))[0];
             uint windUpStart = 0;
             bool clientSawGlow = false;
+            bool ClientSeesGlow()
+            {
+                Chorister view = ViewOf(raider.Client, chorister);
+                return view != null && view.IsWindingUp && view.IsGlowing;
+            }
             yield return _harness.WaitUntil(() =>
             {
                 if (windUpStart == 0 && chorister.IsWindingUp)
                     windUpStart = chorister.StateStartTick;
-                Chorister view = ViewOf(raider.Client, chorister);
-                clientSawGlow |= view != null && view.IsWindingUp && view.IsGlowing;
+                clientSawGlow |= ClientSeesGlow();
                 return raider.ServerHealth.Shield < raider.ServerHealth.MaxShield;
             }, "The Chorister never struck.");
 
             Assert.That(raider.ServerHealth.Shield, Is.EqualTo(raider.ServerHealth.MaxShield - ChoristerTuning.MeleeDamage));
             Assert.That(raider.ServerHealth.LastDamageTick - windUpStart,
                 Is.EqualTo(ChoristerBrain.WindUpTicks(server.TimeManager.TickRate)), "The blow must follow the full wind-up.");
-            yield return _harness.WaitUntil(() => clientSawGlow, "The client never saw the wind-up.");
+            yield return _harness.WaitUntil(() => clientSawGlow || ClientSeesGlow(), "The client never saw the wind-up.");
         }
 
         [UnityTest]
@@ -54,15 +58,37 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
 
-            // No NavMesh, so the Chorister stays where it is.
-            Chorister chorister = SpawnPack(server, new Vector3(-1f, 0f, 0f))[0];
+            MakeWalkable(server);
+
+            Chorister chorister = SpawnPack(server, new Vector3(-1.15f, 0f, 0f))[0];
             yield return _harness.WaitUntil(() => chorister.IsWindingUp, "The Chorister never attacked.");
 
-            raider.Scripted.Intent = new RaiderIntent { Move = new Vector2(1f, 0f), AimPoint = new Vector3(30f, 0f, 0f) };
+            // Placed rather than walked: input takes a few of the wind-up's ticks to reach the server.
+            CharacterController body = raider.Server.GetComponent<CharacterController>();
+            body.enabled = false;
+            raider.Server.transform.position += new Vector3(0f, 0f, 2.5f);
+            body.enabled = true;
             yield return _harness.WaitUntil(() => !chorister.IsWindingUp, "The wind-up never ended.");
 
-            Assert.That(raider.Server.transform.position.x + 1f, Is.GreaterThan(ChoristerTuning.ReachMeters), "The Raider never got out of reach.");
+            Assert.That(NetworkSessionHarness.PlanarDistance(raider.Server.transform.position, chorister.transform.position),
+                Is.GreaterThan(ChoristerTuning.ReachMeters), "The Raider was not out of reach.");
             Assert.That(raider.ServerHealth.Shield, Is.EqualTo(raider.ServerHealth.MaxShield), "A Raider out of reach took damage.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARaiderWhoRunsStraightAway_IsStillCaughtAndHit()
+        {
+            NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            MakeWalkable(server);
+
+            SpawnPack(server, new Vector3(-3f, 0f, 0f));
+            raider.Scripted.Intent = new RaiderIntent { Move = new Vector2(1f, 0f), AimPoint = new Vector3(40f, 0f, 0f) };
+
+            yield return _harness.WaitUntil(
+                () => raider.ServerHealth.Shield < raider.ServerHealth.MaxShield, "A fleeing Raider was never hit.");
+            Assert.That(raider.Server.transform.position.x, Is.GreaterThan(3f), "The Raider was hit without having fled.");
         }
 
         [UnityTest]
