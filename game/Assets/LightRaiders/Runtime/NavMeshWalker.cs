@@ -69,6 +69,18 @@ namespace LightRaiders
             return _nextCorner >= _corners.Length;
         }
 
+        /// <summary>Moves the unit aside, unless that would take it off walkable ground.</summary>
+        public void Nudge(Vector3 offset)
+        {
+            if (!NavMesh.SamplePosition(_unit.position, out NavMeshHit from, SnapMeters, NavMesh.AllAreas)
+                || NavMesh.Raycast(from.position, from.position + offset, out _, NavMesh.AllAreas))
+                return;
+
+            _unit.position += offset;
+            // The next step plans from where the unit now stands, so that it never cuts across a wall.
+            _corners = null;
+        }
+
         private bool TryFindPath(Vector3 destination)
         {
             _corners = null;

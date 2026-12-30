@@ -58,15 +58,8 @@ namespace LightRaiders
         private void Update()
         {
             bool windingUp = IsSpawned && State == PowerState.WindingUp;
-            _windUpGlow.gameObject.SetActive(windingUp);
-            if (windingUp)
-                _windUpGlow.localScale = Vector3.one * Mathf.Lerp(MinGlowScale, MaxGlowScale, WindUpProgress());
-        }
-
-        private float WindUpProgress()
-        {
-            uint end = StateStartTick + PowerBrain.WindUpTicks(base.TimeManager.TickRate);
-            return TickProgress.Of(base.TimeManager.Tick, StateStartTick, end);
+            uint windUpTicks = windingUp ? PowerBrain.WindUpTicks(base.TimeManager.TickRate) : 0;
+            WindUpGlow.Draw(_windUpGlow, windingUp, windingUp ? base.TimeManager.Tick : 0, StateStartTick, windUpTicks, MinGlowScale, MaxGlowScale);
         }
 
         private void ServerTick()
