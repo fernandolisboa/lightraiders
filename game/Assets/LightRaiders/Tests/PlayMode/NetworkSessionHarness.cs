@@ -124,6 +124,7 @@ namespace LightRaiders.Tests
             /* Extraction (#38/#39) likewise: server path on every manager, idle
              * unless an Exfil departs or a Hatch completes. */
             go.AddComponent<ExtractionService>().SetNetworkManager(networkManager);
+            go.AddComponent<RaidService>().SetNetworkManager(networkManager);
 
             _createdManagers.Add(networkManager);
             return networkManager;

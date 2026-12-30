@@ -1,0 +1,163 @@
+using System.Collections.Generic;
+using FishNet.Broadcast;
+using FishNet.Connection;
+using FishNet.Managing;
+using FishNet.Object;
+using FishNet.Transporting;
+using LightRaiders.Core;
+using UnityEngine;
+
+namespace LightRaiders
+{
+    /// <summary>Server → everyone in the raid: a rank of the Choir may appear from now on.</summary>
+    public struct RankUnlockedBroadcast : IBroadcast
+    {
+        public ChoirRank Rank;
+    }
+
+    /// <summary>Server → every client, development builds only: the numbers players never see.</summary>
+    public struct RaidDebugBroadcast : IBroadcast
+    {
+        public float Escalation;
+        public int Budget;
+        public int LiveUnits;
+    }
+
+    /// <summary>Client → server, development builds only: jump Escalation forward.</summary>
+    public struct EscalationJumpBroadcast : IBroadcast
+    {
+        public byte Unused;
+    }
+
+    /// <summary>
+    /// Server side of the raid (#57): tells the core's <see cref="Raid"/> who is in play or waiting to respawn, and
+    /// carries out its answer. Broadcasts, because the raid belongs to no Layer. Lives beside the NetworkManager,
+    /// like <see cref="LayerService"/>.
+    /// </summary>
+    public sealed class RaidService : MonoBehaviour
+    {
+        public const float DebugBroadcastSeconds = 0.25f;
+
+        [SerializeField]
+        private NetworkManager _networkManager;
+
+        private readonly List<NetworkConnection> _raiders = new List<NetworkConnection>();
+        private Raid _raid = new Raid();
+        private bool _hooked;
+
+        public bool InProgress => _raid.InProgress;
+        public float Escalation => _raid.Escalation;
+
+        public void SetNetworkManager(NetworkManager networkManager)
+        {
+            _networkManager = networkManager;
+            TryHook();
+        }
+
+        private void Start() => TryHook();
+
+        private void TryHook()
+        {
+            if (_hooked || _networkManager == null || !_networkManager.Initialized)
+                return;
+            _hooked = true;
+            _networkManager.ServerManager.OnServerConnectionState += OnServerConnectionState;
+            _networkManager.ServerManager.RegisterBroadcast<EscalationJumpBroadcast>(OnEscalationJump);
+            _networkManager.TimeManager.OnTick += OnTick;
+        }
+
+        private void OnDestroy()
+        {
+            if (!_hooked || _networkManager == null)
+                return;
+            _networkManager.ServerManager.OnServerConnectionState -= OnServerConnectionState;
+            _networkManager.ServerManager.UnregisterBroadcast<EscalationJumpBroadcast>(OnEscalationJump);
+            if (_networkManager.TimeManager != null)
+                _networkManager.TimeManager.OnTick -= OnTick;
+        }
+
+        private void OnServerConnectionState(ServerConnectionStateArgs args)
+        {
+            if (args.ConnectionState == LocalConnectionState.Stopped)
+                _raid = new Raid();
+        }
+
+        private void OnEscalationJump(NetworkConnection connection, EscalationJumpBroadcast message, Channel channel)
+        {
+            if (Debug.isDebugBuild)
+                _raid.DebugJump();
+        }
+
+        private void OnTick()
+        {
+            if (!_networkManager.ServerManager.Started)
+                return;
+
+            int inPlay = GatherRaiders();
+            RaidTick tick = _raid.Tick(_networkManager.TimeManager.TickDelta, inPlay, _raiders.Count - inPlay);
+
+            if (tick.Reset)
+                ClearChoir();
+
+            foreach (ChoirRank rank in tick.Unlocked)
+            {
+                foreach (NetworkConnection raider in _raiders)
+                    _networkManager.ServerManager.Broadcast(raider, new RankUnlockedBroadcast { Rank = rank });
+            }
+
+            if (Debug.isDebugBuild)
+                BroadcastDebug();
+        }
+
+        /// <summary>Fills <see cref="_raiders"/>: those in play first, then those waiting to respawn.</summary>
+        /// <returns>How many are in play.</returns>
+        private int GatherRaiders()
+        {
+            _raiders.Clear();
+            foreach (NetworkObject nob in _networkManager.ServerManager.Objects.Spawned.Values)
+            {
+                if (nob != null && nob.Owner.IsActive && nob.GetComponent<Raider>() != null)
+                    _raiders.Add(nob.Owner);
+            }
+
+            int inPlay = _raiders.Count;
+            RaiderRespawner respawner = _networkManager.GetComponent<RaiderRespawner>();
+            if (respawner != null)
+                respawner.AddWaitingTo(_raiders);
+            return inPlay;
+        }
+
+        private void ClearChoir()
+        {
+            // Collected first: despawning changes the spawned collection.
+            foreach (NetworkObject unit in LiveUnits())
+                _networkManager.ServerManager.Despawn(unit);
+        }
+
+        private List<NetworkObject> LiveUnits()
+        {
+            var units = new List<NetworkObject>();
+            foreach (NetworkObject nob in _networkManager.ServerManager.Objects.Spawned.Values)
+            {
+                if (nob != null && nob.GetComponent<ChoirUnit>() != null)
+                    units.Add(nob);
+            }
+
+            return units;
+        }
+
+        private void BroadcastDebug()
+        {
+            uint interval = (uint)Mathf.CeilToInt(DebugBroadcastSeconds * _networkManager.TimeManager.TickRate);
+            if (_networkManager.TimeManager.Tick % interval != 0)
+                return;
+
+            _networkManager.ServerManager.Broadcast(new RaidDebugBroadcast
+            {
+                Escalation = _raid.Escalation,
+                Budget = _raid.Budget,
+                LiveUnits = LiveUnits().Count,
+            });
+        }
+    }
+}

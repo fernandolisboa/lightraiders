@@ -22,5 +22,7 @@ namespace LightRaiders.Core
         public void CallExfil() => _steps += ChoirTuning.ExfilCallStep;
 
         public void FinishSong() => _steps += ChoirTuning.HeraldSongStep;
+
+        public void DebugJump() => _steps += ChoirTuning.DebugJumpStep;
     }
 }
