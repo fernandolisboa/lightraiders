@@ -56,7 +56,7 @@ namespace LightRaiders
                 return;
 
             GUIStyle style = new GUIStyle(GUI.skin.label) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(0f, 80f, Screen.width, 40f), LastRank + "s have joined the Choir", style);
+            GUI.Label(new Rect(0f, 80f, Screen.width, 40f), $"A {LastRank} is stirring", style);
         }
     }
 }

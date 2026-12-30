@@ -87,6 +87,8 @@ namespace LightRaiders
         {
             if (args.ConnectionState == LocalConnectionState.Started)
                 BeginServer();
+            else if (args.ConnectionState == LocalConnectionState.Stopped)
+                _pending.Clear();
         }
 
         private void BeginServer()
