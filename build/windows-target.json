@@ -1,0 +1,23 @@
+{
+  "name": "windows-x64",
+  "platform": "standalonewindows64",
+  "enabled": true,
+  "settings": {
+    "scm": {
+      "branch": "main",
+      "subdirectory": "game"
+    },
+    "unityVersion": "6000_3_29f1",
+    "autoDetectUnityVersion": false,
+    "executablename": "LightRaiders",
+    "remoteCacheStrategy": "library",
+    "advanced": {
+      "unity": {
+        "playerExporter": {
+          "buildOptions": []
+        }
+      }
+    },
+    "autoBuild": false
+  }
+}

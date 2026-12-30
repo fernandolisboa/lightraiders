@@ -1,0 +1,68 @@
+name: Windows build
+
+# Spends Unity build minutes, so only the button starts it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Shared by every workflow that writes the build target.
+concurrency:
+  group: unity-build-target
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test the build scripts
+        run: node --test build/*.test.mjs
+      - name: Check access and write the build target
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
+          UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
+        run: node build/check-access.mjs
+      # GitHub refuses a later tag on a commit that changed a workflow and is no longer the head of
+      # its branch, and main can move during a long build. So the tag exists before the build.
+      - name: Tag the commit for the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent
+          -f ref="refs/tags/windows-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" -f sha="$GITHUB_SHA"
+      - name: Build the game in Unity
+        id: build
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
+          UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
+        # exec, so that cancelling the run reaches the script and it cancels the Unity build.
+        run: exec node build/build-windows.mjs
+      - name: Publish the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.build.outputs.zip }}
+          SHORT: ${{ steps.build.outputs.short }}
+          NOTES: >-
+            Commit ${{ github.sha }}. Extract the whole zip and open LightRaiders.exe. The game is not
+            signed, so Windows may warn: choose "More info", then "Run anyway". Alt+F4 closes the game.
+        # Tried again: a failure here would lose a build that already spent its minutes.
+        run: |
+          for attempt in 1 2 3; do
+            gh release create "windows-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" "$ZIP" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Windows $SHORT" --notes "$NOTES" && exit 0
+            sleep 30
+          done
+          exit 1
+      - name: Remove the tag of a run without a Release
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/windows-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" || true
