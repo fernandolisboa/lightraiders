@@ -75,6 +75,22 @@ namespace LightRaiders.Tests
             Assert.That(action.RaiderId, Is.EqualTo(hits ? 7 : 0));
         }
 
+        // The strike is aimed to the right, at a Raider one metre away.
+        [TestCase(2f, 0f, true, TestName = "Lunge_FollowsARaiderWhoRunsStraightAway")]
+        [TestCase(1f, 2f, false, TestName = "Lunge_DoesNotFollowASidestep")]
+        [TestCase(-2f, 0f, false, TestName = "Lunge_DoesNotTurnBack")]
+        [TestCase(1.1f, 0f, false, TestName = "Lunge_StandsStillWhileTheRaiderDoes")]
+        public void Lunge(float x, float z, bool lunges)
+        {
+            var brain = NewBrain();
+            brain.Next(100, At(1, 0));
+
+            ChoristerAction action = brain.Next(105, At(x, z));
+
+            Assert.That(action.Kind, Is.EqualTo(lunges ? ChoristerActionKind.Lunge : ChoristerActionKind.None));
+            Assert.That(new[] { action.TargetX, action.TargetZ }, Is.EqualTo(new[] { lunges ? 1f : 0f, 0f }));
+        }
+
         [Test]
         public void Strike_DoesNotReachThroughCover()
         {

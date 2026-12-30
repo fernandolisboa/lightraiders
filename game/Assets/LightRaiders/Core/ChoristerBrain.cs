@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace LightRaiders.Core
@@ -9,6 +10,8 @@ namespace LightRaiders.Core
         Patrol,
         Approach,
         BeginWindUp,
+        /// <summary>Move straight along <see cref="ChoristerAction.TargetX"/> and Z, a direction of length one.</summary>
+        Lunge,
         /// <summary>The blow lands on <see cref="ChoristerAction.RaiderId"/>.</summary>
         Strike
     }
@@ -18,7 +21,7 @@ namespace LightRaiders.Core
         public readonly ChoristerActionKind Kind;
         /// <summary>The Raider to approach, face or strike. Zero for the other actions.</summary>
         public readonly int RaiderId;
-        /// <summary>That Raider, as an offset from the unit.</summary>
+        /// <summary>That Raider, as an offset from the unit. For a lunge, its direction.</summary>
         public readonly float TargetX;
         public readonly float TargetZ;
 
@@ -28,6 +31,14 @@ namespace LightRaiders.Core
             RaiderId = 0;
             TargetX = 0;
             TargetZ = 0;
+        }
+
+        public ChoristerAction(ChoristerActionKind kind, float directionX, float directionZ)
+        {
+            Kind = kind;
+            RaiderId = 0;
+            TargetX = directionX;
+            TargetZ = directionZ;
         }
 
         public ChoristerAction(ChoristerActionKind kind, PerceivedRaider target)
@@ -41,6 +52,7 @@ namespace LightRaiders.Core
 
     /// <summary>
     /// Decides what one Chorister does each tick: patrol until its pack notices a Raider, run at them, and strike.
+    /// The strike is aimed when the wind-up begins: the unit follows through that way after a Raider who pulls ahead.
     /// The blow lands at the end of the wind-up, and only if the Raider it was meant for is still within reach.
     /// </summary>
     public sealed class ChoristerBrain
@@ -48,6 +60,8 @@ namespace LightRaiders.Core
         private readonly Hunter _hunter;
         private readonly AttackCycle _attack;
         private int _strikeTarget;
+        private float _headingX;
+        private float _headingZ;
 
         public ChoristerBrain(int ticksPerSecond, ChoirGroup group)
         {
@@ -65,7 +79,7 @@ namespace LightRaiders.Core
             _hunter.Notice(tick, raiders);
 
             if (_attack.IsWindingUp)
-                return _attack.TryFinish(tick) ? Land(raiders) : default;
+                return _attack.TryFinish(tick) ? Land(raiders) : Lunge(raiders);
 
             if (!_hunter.TryPickTarget(tick, raiders, out PerceivedRaider target, out bool canStrike))
                 return new ChoristerAction(ChoristerActionKind.Patrol);
@@ -75,22 +89,37 @@ namespace LightRaiders.Core
                 return default;
 
             _strikeTarget = target.Id;
+            float distance = (float)Math.Sqrt(target.SqrDistance);
+            _headingX = distance > 0 ? target.X / distance : 0;
+            _headingZ = distance > 0 ? target.Z / distance : 0;
             return new ChoristerAction(ChoristerActionKind.BeginWindUp, target);
         }
 
         /// <summary>Call when the unit is gone.</summary>
         public void Leave() => _hunter.Leave();
 
-        private ChoristerAction Land(IReadOnlyList<PerceivedRaider> raiders)
+        private ChoristerAction Land(IReadOnlyList<PerceivedRaider> raiders) =>
+            TryFindStrikeTarget(raiders, out PerceivedRaider target) && target.IsWithin(ChoristerTuning.ReachMeters)
+                ? new ChoristerAction(ChoristerActionKind.Strike, target)
+                : default;
+
+        private ChoristerAction Lunge(IReadOnlyList<PerceivedRaider> raiders) =>
+            TryFindStrikeTarget(raiders, out PerceivedRaider target)
+            && target.X * _headingX + target.Z * _headingZ > ChoristerTuning.StrikeStartMeters
+                ? new ChoristerAction(ChoristerActionKind.Lunge, _headingX, _headingZ)
+                : default;
+
+        private bool TryFindStrikeTarget(IReadOnlyList<PerceivedRaider> raiders, out PerceivedRaider target)
         {
             for (int i = 0; i < raiders.Count; i++)
             {
-                PerceivedRaider raider = raiders[i];
-                if (raider.Id == _strikeTarget && raider.InLineOfSight && raider.IsWithin(ChoristerTuning.ReachMeters))
-                    return new ChoristerAction(ChoristerActionKind.Strike, raider);
+                target = raiders[i];
+                if (target.Id == _strikeTarget && target.InLineOfSight)
+                    return true;
             }
 
-            return default;
+            target = default;
+            return false;
         }
 
         private static bool CanStartStrike(PerceivedRaider raider) =>

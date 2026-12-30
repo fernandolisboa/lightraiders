@@ -82,12 +82,15 @@ namespace LightRaiders
                     if (toTarget != Vector3.zero)
                         transform.rotation = Quaternion.LookRotation(toTarget, Vector3.up);
                     break;
+                case ChoristerActionKind.Lunge:
+                    _walker.MoveStraight(toTarget * (ChoristerTuning.LungeMetersPerSecond * (float)base.TimeManager.TickDelta));
+                    break;
                 case ChoristerActionKind.Strike:
                     Strike(action.RaiderId);
                     break;
             }
 
-            // A striking Chorister stands its ground, so that the telegraph stays where it began.
+            // A striking Chorister is committed to its blow.
             if (!_brain.IsWindingUp)
                 KeepApart();
 
@@ -128,7 +131,7 @@ namespace LightRaiders
             (float x, float z) = PackSpacing.Push(base.ObjectId, _neighbors,
                 ChoristerTuning.SpreadMetersPerSecond * (float)base.TimeManager.TickDelta);
             if (x != 0f || z != 0f)
-                _walker.Nudge(new Vector3(x, 0f, z));
+                _walker.MoveStraight(new Vector3(x, 0f, z));
         }
     }
 }

@@ -17,6 +17,11 @@ namespace LightRaiders.Core
          * stepping out during the wind-up is a miss. Both are center to center. */
         public const float StrikeStartMeters = 1.2f;
         public const float ReachMeters = 1.6f;
+        /// <summary>
+        /// How fast it follows through during a wind-up: enough that running straight away does not escape the
+        /// blow, while stepping aside does.
+        /// </summary>
+        public const float LungeMetersPerSecond = 4.5f;
         /// <summary>A pack member this close to another moves away from it.</summary>
         public const float SpacingMeters = 0.9f;
         /// <summary>Slower than the run, so that spacing never holds a member back from its target.</summary>
