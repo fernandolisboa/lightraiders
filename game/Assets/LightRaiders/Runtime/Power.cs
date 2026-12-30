@@ -7,11 +7,12 @@ using UnityEngine;
 namespace LightRaiders
 {
     /// <summary>
-    /// The Choir's line soldier (#54), stationary for now: a wind-up everyone can see, then one bolt. On the
-    /// server it gathers what it perceives, <see cref="PowerBrain"/> decides, and it carries the answer out
-    /// (ADR-0005, ADR-0009). Clients draw the wind-up from the replicated state and the tick it began.
+    /// The Choir's line soldier (#54, #55): it patrols, hunts the Raiders its group notices, and casts one bolt at a
+    /// time after a wind-up everyone can see. On the server it gathers what it perceives, <see cref="PowerBrain"/>
+    /// decides, and it carries the answer out (ADR-0005, ADR-0009). Clients see the replicated transform, and draw
+    /// the wind-up from the replicated state and the tick it began.
     /// </summary>
-    [RequireComponent(typeof(Health))]
+    [RequireComponent(typeof(Health), typeof(ChoirUnit))]
     public sealed class Power : NetworkBehaviour
     {
         /* Bolts start at the back of the Power's own body, which they pass through. Raiders can stand inside
@@ -30,6 +31,8 @@ namespace LightRaiders
 
         private readonly List<PerceivedRaider> _raiders = new List<PerceivedRaider>();
         private PowerBrain _brain;
+        private ChoirUnit _unit;
+        private NavMeshWalker _walker;
         private Health _health;
 
         public PowerState State => _state.Value;
@@ -39,7 +42,9 @@ namespace LightRaiders
 
         public override void OnStartServer()
         {
-            _brain = new PowerBrain(base.TimeManager.TickRate);
+            _unit = GetComponent<ChoirUnit>();
+            _brain = new PowerBrain(base.TimeManager.TickRate, _unit.Group);
+            _walker = new NavMeshWalker(transform, PowerTuning.SpeedMetersPerSecond * (float)base.TimeManager.TickDelta);
             PublishState();
             _health = GetComponent<Health>();
             _health.Died += OnDied;
@@ -48,6 +53,7 @@ namespace LightRaiders
 
         public override void OnStopServer()
         {
+            _brain?.Leave();
             if (_health != null)
                 _health.Died -= OnDied;
             if (base.TimeManager != null)
@@ -78,8 +84,14 @@ namespace LightRaiders
             PowerAction action = _brain.Next(base.TimeManager.Tick, _raiders);
             switch (action.Kind)
             {
+                case PowerActionKind.Patrol:
+                    _unit.PatrolStep(_walker);
+                    break;
+                case PowerActionKind.Approach:
+                    _walker.StepToward(transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    break;
                 case PowerActionKind.BeginWindUp:
-                    Face(new Vector3(action.AimX, 0f, action.AimZ));
+                    Face(new Vector3(action.TargetX, 0f, action.TargetZ));
                     break;
                 case PowerActionKind.CastBolt:
                     CastBolt();

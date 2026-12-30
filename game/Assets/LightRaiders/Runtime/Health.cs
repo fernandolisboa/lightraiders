@@ -54,6 +54,11 @@ namespace LightRaiders
         /// </summary>
         public event Action Damaged;
 
+        /// <summary>Server only: who dealt the latest damage, or null when nobody claimed it.</summary>
+        public NetworkObject LastAttacker { get; private set; }
+        /// <summary>Server only: the tick of the latest damage, 0 before any.</summary>
+        public uint LastDamageTick { get; private set; }
+
         public override void OnStartServer()
         {
             /* Full bars from the server, the source of truth; the values
@@ -74,10 +79,13 @@ namespace LightRaiders
         /// spills into Health, both clamped at zero. A no-op when already dead, so
         /// Died fires exactly once on the transition to zero.
         /// </summary>
-        public void ApplyDamageOnServer(int amount)
+        public void ApplyDamageOnServer(int amount, NetworkObject attacker = null)
         {
             if (!IsServerInitialized || amount <= 0 || _health.Value <= 0)
                 return;
+
+            LastAttacker = attacker;
+            LastDamageTick = base.TimeManager.Tick;
 
             int remaining = amount;
             if (_shield.Value > 0)

@@ -17,6 +17,13 @@ namespace LightRaiders.Core
         public const int MaxSquadSize = 3;
         public const int UnitCap = 45;
 
+        /* How every rank notices Raiders. The PRD fixes only the hearing. Sight is about what a Raider sees
+         * up-screen, so that a patrol can be spotted first and avoided. */
+        public const float SightMeters = 16f;
+        public const float HearingMeters = 12f;
+        /// <summary>How long a group keeps hunting a Raider whom none of them notices any more.</summary>
+        public const double MemorySeconds = 5;
+
         /// <summary>Budget points. The Throne costs none: it is limited to one alive instead.</summary>
         public static int Cost(ChoirRank rank)
         {

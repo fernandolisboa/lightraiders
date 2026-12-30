@@ -22,6 +22,8 @@ namespace LightRaiders
             raiders.Clear();
             int layer = LayerMember.ServerLayerOf(unit);
             Vector3 position = unit.transform.position;
+            Health health = unit.GetComponent<Health>();
+            uint tick = unit.TimeManager.Tick;
 
             foreach (NetworkConnection connection in unit.ServerManager.Clients.Values)
             {
@@ -32,10 +34,16 @@ namespace LightRaiders
 
                     Vector3 raider = owned.transform.position;
                     raiders.Add(new PerceivedRaider(
-                        raider.x - position.x, raider.z - position.z, HasLineOfSight(position, raider)));
+                        owned.ObjectId, raider.x - position.x, raider.z - position.z,
+                        inLineOfSight: HasLineOfSight(position, raider),
+                        hasFired: IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
+                        hasHurtUnit: health.LastAttacker == owned && IsSinceLastLook(health.LastDamageTick, tick)));
                 }
             }
         }
+
+        /// <summary>A unit looks once per tick, before or after that tick's shots. Tick 0 means never.</summary>
+        private static bool IsSinceLastLook(uint eventTick, uint tick) => eventTick != 0 && tick - eventTick <= 1;
 
         private static bool HasLineOfSight(Vector3 from, Vector3 to)
         {

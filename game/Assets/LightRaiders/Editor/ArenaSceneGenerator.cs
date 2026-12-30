@@ -67,11 +67,11 @@ namespace LightRaiders.Editor
                     Object.DestroyImmediate(rootGo);
             }
 
-            Transform[] spawnPoints = BuildArena(out Transform[] targetPosts, out Transform[] powerPosts);
+            Transform[] spawnPoints = BuildArena(out Transform[] targetPosts, out PatrolRoute patrolRoute);
             NetworkManager networkManager = BuildNetworkSession(spawnPoints);
             BuildCameraRig(networkManager);
             BuildTargetSpawner(networkManager, targetPosts);
-            MatinsGenerator.BuildPostSpawner(networkManager, SessionAssetPaths.PowerPrefab, powerPosts);
+            BuildPatrols(networkManager, patrolRoute.transform.root.gameObject, patrolRoute);
             HudGenerator.BuildHud(networkManager);
 
             /* Not registered in the Build Settings on purpose: editor and MPPM play modes use
@@ -93,7 +93,7 @@ namespace LightRaiders.Editor
             => name == NetworkSessionRootName || name == RaiderCameraRigName || name == DefaultCameraName
                 || name == HudGenerator.ScreenHudRootName || name == HudGenerator.WorldBarsRootName;
 
-        private static Transform[] BuildArena(out Transform[] targetPosts, out Transform[] powerPosts)
+        private static Transform[] BuildArena(out Transform[] targetPosts, out PatrolRoute patrolRoute)
         {
             Material floorMaterial = RaiderPrefabGenerator.CreateOrUpdateMaterial(SessionAssetPaths.ArenaFloorMaterial, new Color(0.55f, 0.55f, 0.55f));
             Material obstacleMaterial = RaiderPrefabGenerator.CreateOrUpdateMaterial(SessionAssetPaths.ArenaObstacleMaterial, new Color(0.30f, 0.30f, 0.32f));
@@ -168,22 +168,8 @@ namespace LightRaiders.Editor
                 targetPosts[i] = targetPost.transform;
             }
 
-            /* Power posts, at floor level and clear of the obstacles. A Raider at a
-             * +z corner spawn starts with a Power just below the screen edge, so it
-             * attacks once the Raider steps toward it. */
-            Vector3[] powerPostPositions =
-            {
-                new Vector3(8f, 0f, 8f),
-                new Vector3(-8f, 0f, 8f)
-            };
-            powerPosts = new Transform[powerPostPositions.Length];
-            for (int i = 0; i < powerPostPositions.Length; i++)
-            {
-                GameObject powerPost = new GameObject("PowerPost" + (i + 1));
-                powerPost.transform.SetParent(arena.transform);
-                powerPost.transform.localPosition = powerPostPositions[i];
-                powerPosts[i] = powerPost.transform;
-            }
+            // Around the middle of the arena, in and out between the obstacles.
+            patrolRoute = CreatePatrolRoute(arena.transform, new Vector2(8f, 8f), new Vector2(6f, -7f), new Vector2(-4f, -4f), new Vector2(-9f, 3f));
 
             return spawnPoints;
         }
@@ -302,6 +288,37 @@ namespace LightRaiders.Editor
             RaidDebugOverlay debugOverlay = rigGo.AddComponent<RaidDebugOverlay>();
             debugOverlay.SetNetworkManager(networkManager);
             EditorUtility.SetDirty(debugOverlay);
+        }
+
+        internal static PatrolRoute CreatePatrolRoute(Transform parent, params Vector2[] waypoints)
+        {
+            GameObject route = new GameObject("PatrolRoute");
+            route.transform.SetParent(parent, false);
+            for (int i = 0; i < waypoints.Length; i++)
+            {
+                GameObject waypoint = new GameObject("Waypoint" + (i + 1));
+                waypoint.transform.SetParent(route.transform, false);
+                waypoint.transform.localPosition = new Vector3(waypoints[i].x, 0f, waypoints[i].y);
+            }
+
+            return route.AddComponent<PatrolRoute>();
+        }
+
+        /// <summary>Makes the map walkable for the Choir, and puts a pair of Powers on each of the given routes.</summary>
+        internal static void BuildPatrols(NetworkManager networkManager, GameObject mapRoot, params PatrolRoute[] routes)
+        {
+            NetworkObject powerPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.PowerPrefab);
+            if (powerPrefab == null)
+                throw new System.InvalidOperationException("Expected the Power prefab at '" + SessionAssetPaths.PowerPrefab + "' - run GenerateAll so PowerPrefabGenerator creates it first.");
+
+            ChoirNavMesh navMesh = mapRoot.AddComponent<ChoirNavMesh>();
+            navMesh.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(navMesh);
+
+            PatrolSpawner spawner = networkManager.gameObject.AddComponent<PatrolSpawner>();
+            spawner.SetNetworkManager(networkManager);
+            spawner.Configure(powerPrefab, routes, unitsPerRoute: 2);
+            EditorUtility.SetDirty(spawner);
         }
 
         private static void BuildTargetSpawner(NetworkManager networkManager, Transform[] posts)

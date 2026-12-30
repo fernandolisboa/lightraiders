@@ -4,6 +4,7 @@ namespace LightRaiders.Core
     public static class PowerTuning
     {
         public const int MaxHealth = 100;
+        public const float SpeedMetersPerSecond = 3f;
         public const int BoltDamage = 20;
         public const double WindUpSeconds = 0.5;
         /// <summary>From the start of one wind-up to the start of the next.</summary>
