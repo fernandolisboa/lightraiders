@@ -1,0 +1,38 @@
+name: Unity tests
+
+# Spends Unity build minutes, so only the button starts it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Shared by every workflow that writes the build target.
+concurrency:
+  group: unity-build-target
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test the build scripts
+        run: node --test build/*.test.mjs
+      - name: Check access and write the build target
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
+          UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
+        run: node build/check-access.mjs tests
+      - name: Run the tests in Unity
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: ${{ vars.UNITY_ORG_ID }}
+          UNITY_PROJECT_ID: ${{ vars.UNITY_PROJECT_ID }}
+        # exec, so that cancelling the run reaches the script and it cancels the Unity build.
+        run: exec node build/run-tests.mjs

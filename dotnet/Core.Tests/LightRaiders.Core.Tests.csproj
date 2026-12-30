@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/LightRaiders/Tests/EditMode/Core/**/*.cs" />
+    <ProjectReference Include="../Core/LightRaiders.Core.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[18.13.0]" />
+    <!-- Unity ships NUnit 3.5, which cannot load on modern .NET. Core.Tests.UnityCompat compiles against it. -->
+    <PackageReference Include="NUnit" Version="[3.14.0]" />
+    <PackageReference Include="NUnit3TestAdapter" Version="[6.4.0]" />
+  </ItemGroup>
+</Project>

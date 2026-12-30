@@ -1,10 +1,23 @@
 # Testing — CLI invocation and constraints
 
+## Run the core tests (no Unity)
+
+`LightRaiders.Core` and its tests (`Tests/EditMode/Core`) also build as plain .NET
+projects, so they need only the .NET 10 SDK and the editor may stay open:
+
+```sh
+dotnet test dotnet/Core.Tests
+dotnet build dotnet/Core.Tests.UnityCompat
+```
+
+The second command compiles the same tests against Unity's NUnit 3.5. GitHub
+Actions runs both on every push (ADR-0009).
+
 ## Prerequisite: the Unity editor must be CLOSED
 
-Batch-mode runs lock `game/Library`. If the editor (or any MPPM virtual player) is
-open, CLI runs fail or hang. Close everything Unity before running the commands
-below.
+The Unity runs below are in batch mode, which locks `game/Library`. If the
+editor (or any MPPM virtual player) is open, CLI runs fail or hang. Close
+everything Unity before running the commands below.
 
 ## Generate session assets (prefabs, bootstrap arena and Matins scenes)
 
@@ -46,7 +59,10 @@ generated content in memory and need no network session:
 
 The hardcoded editor path version (`6000.3.29f1`) must match
 `game/ProjectSettings/ProjectVersion.txt`; update the three commands above, and
-`unityVersion` in `build/windows-target.json`, when the editor is upgraded.
+`unityVersion` in both `build/*-target.json` files, when the editor is upgraded.
+
+The suites can also run in the cloud, from a button that spends Unity build
+minutes: see `docs/windows-build.md`.
 
 ## Exit codes
 

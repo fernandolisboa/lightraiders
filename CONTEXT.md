@@ -53,7 +53,7 @@ A rare, one-use item — lootable and expensively craftable — that opens a Hat
 _Avoid_: Access card, keycard
 
 **Layer**:
-A discrete space connected to other Layers only by doors; nothing can be seen or shot across a Layer boundary. The Surface is a Layer; every interior is a Layer. Players may always follow players through doors; AI enters Large interiors only.
+A discrete space connected to other Layers only by doors; nothing can be seen or shot across a Layer boundary. The Surface is a Layer; every interior is a Layer. Players may always follow players through doors. The Choir never enters Small interiors, and only Choristers or a hunting Throne enter the Undercroft.
 _Avoid_: Zone, room, instance, floor
 
 **Surface**:

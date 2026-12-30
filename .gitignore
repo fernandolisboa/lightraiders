@@ -12,3 +12,7 @@ Thumbs.db
 
 # Unity CLI run outputs
 /artifacts/
+
+# .NET build output for the engine-free core
+dotnet/**/bin/
+dotnet/**/obj/

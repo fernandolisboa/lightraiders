@@ -4,12 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readTarget } from './unity-api.mjs';
 
-const target = readTarget();
 const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('the project declares the Unity version the target builds with', () => {
+test('the project declares the Unity version the targets build with', () => {
   const declared = /m_EditorVersion: (\S+)/.exec(file('game/ProjectSettings/ProjectVersion.txt'))[1];
-  assert.equal(declared, target.settings.unityVersion.replaceAll('_', '.'));
+  for (const name of ['windows', 'tests']) assert.equal(declared, readTarget(name).settings.unityVersion.replaceAll('_', '.'), name);
 });
 
 test('the game opens on Matins, the only scene in the build', () => {
@@ -54,4 +53,20 @@ test('every action of every workflow is pinned by commit', () => {
   for (const name of readdirSync(new URL('../.github/workflows/', import.meta.url))) {
     for (const [, action] of file(`.github/workflows/${name}`).matchAll(/uses: (\S+)/g)) assert.match(action, /@[0-9a-f]{40}$/, name);
   }
+});
+
+test('the Unity tests run only from the button, with read access, in the shared target group', () => {
+  const tests = file('.github/workflows/unity-tests.yml');
+  assert.match(tests, /^on:\n {2}workflow_dispatch:\n\n/m);
+  assert.match(tests, /^permissions:\n {2}contents: read\n\n/m);
+  assert.match(tests, /^ {2}group: unity-build-target$/m);
+  assert.match(tests, /check-access\.mjs tests\n[\s\S]*run: exec node build\/run-tests\.mjs/);
+});
+
+test('the tests target runs both suites, builds no player and never starts by itself', () => {
+  const { name, settings } = readTarget('tests');
+  const { runUnitTests, runEditModeTests, runPlayModeTests, failedUnitTestFailsBuild, playerExporter } = settings.advanced.unity;
+  assert.deepEqual([runUnitTests, runEditModeTests, runPlayModeTests, failedUnitTestFailsBuild, playerExporter.export], [true, true, true, true, false]);
+  assert.equal(settings.autoBuild, false);
+  assert.notEqual(name, readTarget('windows').name);
 });

@@ -1,0 +1,47 @@
+using System;
+
+namespace LightRaiders.Core
+{
+    /// <summary>The starting tuning of the Phase 3 PRD (#51).</summary>
+    public static class ChoirTuning
+    {
+        public const int MaxEscalation = 100;
+        public const int TimeRampEscalation = 80;
+        public const int TimeRampSeconds = 12 * 60;
+        public const int ExfilCallStep = 10;
+        public const int HeraldSongStep = 5;
+        public const int SoloBudgetAtStart = 6;
+        public const int SoloBudgetAtMax = 40;
+        public const double BudgetPerExtraRaider = 0.5;
+        public const int MaxSquadSize = 3;
+        public const int UnitCap = 45;
+
+        /// <summary>Budget points. The Throne costs none: it is limited to one alive instead.</summary>
+        public static int Cost(ChoirRank rank)
+        {
+            switch (rank)
+            {
+                case ChoirRank.Chorister: return 1;
+                case ChoirRank.Power: return 3;
+                case ChoirRank.Herald: return 4;
+                case ChoirRank.Dominion: return 10;
+                case ChoirRank.Throne: return 0;
+                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
+            }
+        }
+
+        /// <summary>The Escalation from which a rank may appear.</summary>
+        public static float UnlocksAt(ChoirRank rank)
+        {
+            switch (rank)
+            {
+                case ChoirRank.Chorister:
+                case ChoirRank.Power: return 0;
+                case ChoirRank.Herald: return 20;
+                case ChoirRank.Dominion: return 45;
+                case ChoirRank.Throne: return 80;
+                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
+            }
+        }
+    }
+}
