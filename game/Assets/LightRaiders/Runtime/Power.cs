@@ -75,7 +75,7 @@ namespace LightRaiders
             if (!IsServerInitialized)
                 return;
 
-            ChoirSenses.PerceiveRaiders(this, _raiders);
+            ChoirSenses.PerceiveRaiders(_unit, _raiders);
             PowerAction action = _brain.Next(base.TimeManager.Tick, _raiders);
             switch (action.Kind)
             {
@@ -84,6 +84,12 @@ namespace LightRaiders
                     break;
                 case PowerActionKind.Approach:
                     _walker.StepToward(transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    break;
+                case PowerActionKind.Follow:
+                    _unit.Follow(_walker, transform.position + new Vector3(action.TargetX, 0f, action.TargetZ));
+                    break;
+                case PowerActionKind.Retreat:
+                    _unit.Retreat(_walker, _brain.Refuges);
                     break;
                 case PowerActionKind.BeginWindUp:
                     Face(new Vector3(action.TargetX, 0f, action.TargetZ));

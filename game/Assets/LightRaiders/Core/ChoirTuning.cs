@@ -24,6 +24,11 @@ namespace LightRaiders.Core
         /// <summary>How long a group keeps hunting a Raider whom none of them notices any more.</summary>
         public const double MemorySeconds = 5;
 
+        /// <summary>The Escalation from which Choristers follow Raiders into the Undercroft.</summary>
+        public const int ChoristerUndercroftEscalation = 20;
+        /// <summary>How far a hunter stays from the door of a Raider it may not follow.</summary>
+        public const float RefugeMeters = 15f;
+
         /// <summary>Budget points. The Throne costs none: it is limited to one alive instead.</summary>
         public static int Cost(ChoirRank rank)
         {

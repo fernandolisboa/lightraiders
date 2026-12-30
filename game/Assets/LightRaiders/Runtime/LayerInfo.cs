@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -49,6 +50,19 @@ namespace LightRaiders
         /// <summary>Display name for a Layer id, falling back to "Layer N" when no LayerInfo is loaded.</summary>
         public static string NameOf(int layerId)
             => TryGet(layerId, out LayerInfo info) ? info.DisplayName : (layerId == LayerMember.Surface ? "Surface" : "Layer " + layerId);
+
+        /// <summary>
+        /// What a Layer is to the Choir. The Undercroft is the open Layer that is not the Surface, and a Layer with no
+        /// description counts as Small, which the Choir never enters.
+        /// </summary>
+        public static LayerKind KindOf(int layerId)
+        {
+            if (layerId == LayerMember.Surface)
+                return LayerKind.Surface;
+            if (!TryGet(layerId, out LayerInfo info) || info.Size == LayerSize.Small)
+                return LayerKind.SmallInterior;
+            return info.Size == LayerSize.Large ? LayerKind.LargeInterior : LayerKind.Undercroft;
+        }
 
         private void OnEnable() => _byId[_layerId] = this;
 

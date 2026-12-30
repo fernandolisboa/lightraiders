@@ -15,40 +15,69 @@ namespace LightRaiders
         public const float EyeHeight = 1f;
 
         private static readonly RaycastHit[] _hits = new RaycastHit[32];
-        private static readonly List<NetworkObject> _inLayer = new List<NetworkObject>();
+        private static readonly List<NetworkObject> _all = new List<NetworkObject>();
 
         /// <summary>Fills <paramref name="found"/> with the server's Raiders in the Layer of <paramref name="of"/>.</summary>
         public static void RaidersInLayerOf(NetworkBehaviour of, List<NetworkObject> found)
         {
-            found.Clear();
+            AllRaiders(of, found);
             int layer = LayerMember.ServerLayerOf(of);
-            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            for (int i = found.Count - 1; i >= 0; i--)
             {
-                foreach (NetworkObject owned in connection.Objects)
-                {
-                    if (owned != null && owned.GetComponent<Raider>() != null && LayerMember.ServerLayerOf(owned) == layer)
-                        found.Add(owned);
-                }
+                if (LayerMember.ServerLayerOf(found[i]) != layer)
+                    found.RemoveAt(i);
             }
         }
 
-        /// <summary>Fills <paramref name="raiders"/> with every Raider in the unit's Layer.</summary>
-        public static void PerceiveRaiders(NetworkBehaviour unit, List<PerceivedRaider> raiders)
+        /// <summary>
+        /// Fills <paramref name="raiders"/> with every Raider in the unit's Layer, and every one who left it through a
+        /// door, at that door.
+        /// </summary>
+        public static void PerceiveRaiders(ChoirUnit unit, List<PerceivedRaider> raiders)
         {
             raiders.Clear();
             Vector3 position = unit.transform.position;
-            RaidersInLayerOf(unit, _inLayer);
+            int layer = LayerMember.ServerLayerOf(unit);
+            AllRaiders(unit, _all);
             Health health = unit.GetComponent<Health>();
             uint tick = unit.TimeManager.Tick;
+            RaidService raid = unit.NetworkManager.GetComponent<RaidService>();
+            float escalation = raid != null ? raid.Escalation : 0f;
 
-            foreach (NetworkObject owned in _inLayer)
+            foreach (NetworkObject owned in _all)
             {
+                LayerMember member = owned.GetComponent<LayerMember>();
+                if ((member != null ? member.ServerLayer : LayerMember.Surface) != layer)
+                {
+                    Door door = member != null ? member.ServerExitDoor(layer) : null;
+                    if (door == null || door.Linked == null)
+                        continue;
+
+                    Vector3 at = door.transform.position - position;
+                    bool canFollow = DoorRule.Admits(unit.Rank, LayerInfo.KindOf(door.Linked.LayerId), escalation);
+                    raiders.Add(PerceivedRaider.Gone(owned.ObjectId, at.x, at.z, canFollow));
+                    continue;
+                }
+
                 Vector3 raider = owned.transform.position;
                 raiders.Add(new PerceivedRaider(
                     owned.ObjectId, raider.x - position.x, raider.z - position.z,
                     inLineOfSight: HasLineOfSight(position, raider),
                     hasFired: IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
                     hasHurtUnit: health.LastAttacker == owned && IsSinceLastLook(health.LastDamageTick, tick)));
+            }
+        }
+
+        private static void AllRaiders(NetworkBehaviour of, List<NetworkObject> found)
+        {
+            found.Clear();
+            foreach (NetworkConnection connection in of.ServerManager.Clients.Values)
+            {
+                foreach (NetworkObject owned in connection.Objects)
+                {
+                    if (owned != null && owned.GetComponent<Raider>() != null)
+                        found.Add(owned);
+                }
             }
         }
 

@@ -12,6 +12,7 @@ namespace LightRaiders.Core
         private readonly ChoirGroup _group;
         private readonly Func<PerceivedRaider, bool> _canAttack;
         private readonly uint _memoryTicks;
+        private readonly List<PerceivedRaider> _refuges = new List<PerceivedRaider>();
 
         public Hunter(ChoirGroup group, int ticksPerSecond, Func<PerceivedRaider, bool> canAttack)
         {
@@ -20,19 +21,29 @@ namespace LightRaiders.Core
             _memoryTicks = Ticks.FromSeconds(ChoirTuning.MemorySeconds, ticksPerSecond);
         }
 
-        /// <summary>Call every tick: a shot or a hit is perceived only once.</summary>
+        /// <summary>The doors found by the last <see cref="TryFindRefuges"/>.</summary>
+        public IReadOnlyList<PerceivedRaider> Refuges => _refuges;
+
+        /// <summary>
+        /// Call every tick: a shot or a hit is perceived only once. A Raider the group knew about when they went
+        /// through a door stays known for as long as they are on the other side.
+        /// </summary>
         public void Notice(uint tick, IReadOnlyList<PerceivedRaider> raiders)
         {
             for (int i = 0; i < raiders.Count; i++)
             {
-                if (IsNoticeable(raiders[i]))
-                    _group.Notice(raiders[i].Id, tick);
+                PerceivedRaider raider = raiders[i];
+                bool isNoticed = raider.Place == RaiderPlace.Here
+                    ? IsNoticeable(raider)
+                    : _group.Remembers(raider.Id, tick, _memoryTicks);
+                if (isNoticed)
+                    _group.Notice(raider.Id, tick);
             }
         }
 
         /// <summary>
-        /// Picks a Raider who can be attacked right now if there is one, then the one with the fewest other hunters,
-        /// then the nearest.
+        /// Picks a Raider who can be attacked right now if there is one, then one in this Layer over one behind a
+        /// door, then the one with the fewest other hunters, then the nearest. A Raider in refuge is nobody's target.
         /// </summary>
         public bool TryPickTarget(uint tick, IReadOnlyList<PerceivedRaider> raiders, out PerceivedRaider target, out bool canAttack)
         {
@@ -44,13 +55,15 @@ namespace LightRaiders.Core
             for (int i = 0; i < raiders.Count; i++)
             {
                 PerceivedRaider raider = raiders[i];
-                if (!_group.Remembers(raider.Id, tick, _memoryTicks))
+                if (raider.Place == RaiderPlace.InRefuge || !_group.Remembers(raider.Id, tick, _memoryTicks))
                     continue;
 
-                bool attackable = _canAttack(raider);
+                bool isHere = raider.Place == RaiderPlace.Here;
+                bool attackable = isHere && _canAttack(raider);
                 int others = _group.CountOthersHunting(raider.Id, this);
                 bool isBetter = !found
                     || (attackable != canAttack ? attackable
+                        : isHere != (target.Place == RaiderPlace.Here) ? isHere
                         : others != hunters ? others < hunters
                         : raider.SqrDistance < target.SqrDistance);
                 if (!isBetter)
@@ -67,6 +80,28 @@ namespace LightRaiders.Core
             else
                 _group.ClearTarget(this);
             return found;
+        }
+
+        /// <summary>
+        /// Collects in <see cref="Refuges"/> the doors behind which Raiders the group knows about are out of its reach.
+        /// </summary>
+        /// <param name="isTooClose">Whether the unit is within <see cref="ChoirTuning.RefugeMeters"/> of one of them.</param>
+        /// <returns>Whether there is any such door.</returns>
+        public bool TryFindRefuges(uint tick, IReadOnlyList<PerceivedRaider> raiders, out bool isTooClose)
+        {
+            _refuges.Clear();
+            isTooClose = false;
+            for (int i = 0; i < raiders.Count; i++)
+            {
+                PerceivedRaider raider = raiders[i];
+                if (raider.Place != RaiderPlace.InRefuge || !_group.Remembers(raider.Id, tick, _memoryTicks))
+                    continue;
+
+                _refuges.Add(raider);
+                isTooClose |= raider.IsWithin(ChoirTuning.RefugeMeters);
+            }
+
+            return _refuges.Count > 0;
         }
 
         /// <summary>Call when the unit is gone, so that the group stops counting it.</summary>

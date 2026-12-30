@@ -244,15 +244,17 @@ namespace LightRaiders
         /// </summary>
         private void TryUseInteractable(ReplicateState state, uint tick)
         {
+            _layerMember ??= GetComponent<LayerMember>();
             Door door = Door.FindUsable(transform.position);
             if (door != null)
             {
                 Door destination = door.Linked;
+                if (IsServerInitialized && _layerMember != null)
+                    _layerMember.ServerRecordExit(door);
                 Transit(destination.FindArrivalPosition(_controller.radius, _controller.height, base.NetworkObject), destination.LayerId, state);
                 return;
             }
 
-            _layerMember ??= GetComponent<LayerMember>();
             int myLayer = _layerMember != null ? _layerMember.LayerId : LayerMember.Surface;
             Waygate gate = Waygate.FindUsable(transform.position, base.NetworkManager, myLayer);
             if (gate == null)
@@ -301,6 +303,8 @@ namespace LightRaiders
                     _predictedGateTick = tick;
             }
 
+            if (use && IsServerInitialized && _layerMember != null)
+                _layerMember.ServerForgetExit(myLayer);
             if (use)
                 Transit(gate.FindArrivalPosition(_controller.radius, _controller.height, base.NetworkObject), gate.DestinationLayer, state);
         }
@@ -318,7 +322,7 @@ namespace LightRaiders
             {
                 LayerService layers = base.NetworkManager.GetComponent<LayerService>();
                 if (layers != null)
-                    layers.ServerMoveRaider(base.NetworkObject, destinationLayer);
+                    layers.ServerMove(base.NetworkObject, destinationLayer);
             }
         }
 

@@ -64,7 +64,7 @@ namespace LightRaiders.Tests
             yield return _harness.WaitForServerTicks(server, 10);
             Assert.That(Remnants(player.Client.ClientManager.Objects.Spawned), Is.Empty, "Seen from another Layer.");
 
-            server.GetComponent<LayerService>().ServerMoveRaider(player.Server, OtherLayer);
+            server.GetComponent<LayerService>().ServerMove(player.Server, OtherLayer);
             yield return _harness.WaitUntil(
                 () => Remnants(player.Client.ClientManager.Objects.Spawned).Count == 1, "Never seen from its own Layer.");
         }
@@ -123,7 +123,7 @@ namespace LightRaiders.Tests
             Assert.That(player.Remnants.Count, Is.EqualTo(0));
 
             // Positive control: the Layer was the only thing in the way.
-            server.GetComponent<LayerService>().ServerMoveRaider(player.Server, OtherLayer);
+            server.GetComponent<LayerService>().ServerMove(player.Server, OtherLayer);
             yield return _harness.WaitUntil(() => player.Remnants.Count == 1, "Never collected in its own Layer.");
         }
 

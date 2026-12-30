@@ -135,12 +135,12 @@ namespace LightRaiders.Tests
             yield return AddNeutralRaider(server, 1, raider);
             MakeWalkable(server);
             LayerService layers = server.GetComponent<LayerService>();
-            layers.ServerMoveRaider(raider.Server, OtherLayer);
+            layers.ServerMove(raider.Server, OtherLayer);
 
             Power power = SpawnPower(server, new Vector3(0f, 0f, -12f));
             yield return ExpectNoStep(server, power, "The Power saw a Raider in another Layer.");
 
-            layers.ServerMoveRaider(raider.Server, LayerMember.Surface);
+            layers.ServerMove(raider.Server, LayerMember.Surface);
             yield return ExpectStepToward(power, raider, "The Power never saw the Raider in its own Layer.");
         }
 
@@ -156,11 +156,11 @@ namespace LightRaiders.Tests
             Power power = SpawnPower(server, Vector3.zero);
             Vector3 away = new Vector3(30f, 0f, 0f);
 
-            layers.ServerMoveRaider(raider.Server, OtherLayer);
+            layers.ServerMove(raider.Server, OtherLayer);
             yield return FireOnce(server, raider, away);
             yield return ExpectNoStep(server, power, "The Power heard a shot in another Layer.");
 
-            layers.ServerMoveRaider(raider.Server, LayerMember.Surface);
+            layers.ServerMove(raider.Server, LayerMember.Surface);
             yield return ExpectNoStep(server, power, "The Power noticed a silent Raider through a wall.");
 
             yield return FireOnce(server, raider, away);
@@ -179,12 +179,12 @@ namespace LightRaiders.Tests
             Power power = SpawnPower(server, Vector3.zero);
             Health health = power.GetComponent<Health>();
 
-            layers.ServerMoveRaider(raider.Server, OtherLayer);
+            layers.ServerMove(raider.Server, OtherLayer);
             yield return FireOnce(server, raider, Vector3.zero);
             Assert.That(health.CurrentHealth, Is.LessThan(health.MaxHealth), "The shot never hit.");
             yield return ExpectNoStep(server, power, "The Power went after a Raider in another Layer.");
 
-            layers.ServerMoveRaider(raider.Server, LayerMember.Surface);
+            layers.ServerMove(raider.Server, LayerMember.Surface);
             yield return ExpectNoStep(server, power, "The Power noticed the Raider before the shot.");
 
             yield return FireOnce(server, raider, Vector3.zero);
@@ -223,7 +223,7 @@ namespace LightRaiders.Tests
             yield return ExpectAttack(power, "The Power never hunted the Raider.");
             Assert.That(power.transform.position.z, Is.GreaterThan(3f), "The hunt never led it off its route.");
 
-            server.GetComponent<LayerService>().ServerMoveRaider(raider.Server, OtherLayer);
+            server.GetComponent<LayerService>().ServerMove(raider.Server, OtherLayer);
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.PlanarDistance(power.transform.position, end) < 0.5f,
                 "The Power never went back to its route.", 20f);

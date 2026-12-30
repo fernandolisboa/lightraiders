@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -16,6 +17,10 @@ namespace LightRaiders
 
         private const float ArrivedMeters = 0.01f;
 
+        /* Where to go to get clear of a threat: points tried around each one, this much beyond the distance asked for. */
+        private const int ClearCandidates = 16;
+        private const float ClearMarginMeters = 0.5f;
+
         private readonly Transform _unit;
         private readonly float _metersPerTick;
         private readonly NavMeshPath _path = new NavMeshPath();
@@ -23,6 +28,7 @@ namespace LightRaiders
         private Vector3[] _corners;
         private int _nextCorner;
         private Vector3 _destination;
+        private Vector3? _clearPoint;
 
         public NavMeshWalker(Transform unit, float metersPerTick)
         {
@@ -33,6 +39,30 @@ namespace LightRaiders
         /// <summary>Takes one tick's step toward a destination, facing the way it goes.</summary>
         /// <returns>Whether the unit is as close to the destination as walking gets it.</returns>
         public bool StepToward(Vector3 destination)
+        {
+            _clearPoint = null;
+            return Walk(destination);
+        }
+
+        /// <summary>
+        /// Takes one tick's step toward the nearest walk to a point at least <paramref name="meters"/> from every
+        /// threat, or straight away from the first one if there is no such point.
+        /// </summary>
+        public void StepAway(IReadOnlyList<Vector3> threats, float meters)
+        {
+            if (_clearPoint == null || !IsClear(_clearPoint.Value, threats, meters))
+                _clearPoint = FindClearPoint(threats, meters);
+            Walk(_clearPoint.Value);
+        }
+
+        /// <summary>Call after moving the unit by other means: the path it was on starts somewhere else.</summary>
+        public void Forget()
+        {
+            _corners = null;
+            _clearPoint = null;
+        }
+
+        private bool Walk(Vector3 destination)
         {
             Vector3 toDestination = destination - _unit.position;
             toDestination.y = 0f;
@@ -67,6 +97,65 @@ namespace LightRaiders
             if (heading != Vector3.zero)
                 _unit.rotation = Quaternion.LookRotation(heading, Vector3.up);
             return _nextCorner >= _corners.Length;
+        }
+
+        private Vector3 FindClearPoint(IReadOnlyList<Vector3> threats, float meters)
+        {
+            Vector3 best = default;
+            float bestLength = float.PositiveInfinity;
+            float radius = meters + ClearMarginMeters;
+            for (int i = 0; i < threats.Count; i++)
+            {
+                for (int step = 0; step < ClearCandidates; step++)
+                {
+                    Vector3 direction = Quaternion.Euler(0f, step * 360f / ClearCandidates, 0f) * Vector3.forward;
+                    Vector3 candidate = threats[i] + direction * radius;
+                    candidate.y = _unit.position.y;
+                    // A short reach: what is left of a path that stops at a wall, or climbs a roof, is no way out.
+                    if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, ClearMarginMeters, NavMesh.AllAreas)
+                        || !IsClear(hit.position, threats, meters)
+                        || !TryMeasurePath(hit.position, out float length)
+                        || length >= bestLength)
+                        continue;
+
+                    best = hit.position;
+                    bestLength = length;
+                }
+            }
+
+            if (bestLength < float.PositiveInfinity)
+                return best;
+
+            Vector3 away = _unit.position - threats[0];
+            away.y = 0f;
+            return threats[0] + (away == Vector3.zero ? Vector3.forward : away.normalized) * radius;
+        }
+
+        private static bool IsClear(Vector3 point, IReadOnlyList<Vector3> threats, float meters)
+        {
+            for (int i = 0; i < threats.Count; i++)
+            {
+                Vector3 offset = point - threats[i];
+                offset.y = 0f;
+                if (offset.sqrMagnitude < meters * meters)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private bool TryMeasurePath(Vector3 to, out float length)
+        {
+            length = 0f;
+            if (!NavMesh.SamplePosition(_unit.position, out NavMeshHit from, SnapMeters, NavMesh.AllAreas)
+                || !NavMesh.CalculatePath(from.position, to, NavMesh.AllAreas, _path)
+                || _path.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            Vector3[] corners = _path.corners;
+            for (int i = 1; i < corners.Length; i++)
+                length += Vector3.Distance(corners[i - 1], corners[i]);
+            return true;
         }
 
         private bool TryFindPath(Vector3 destination)

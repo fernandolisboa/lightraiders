@@ -233,12 +233,12 @@ namespace LightRaiders.Tests
             RaiderHandle raider = new RaiderHandle();
             yield return AddNeutralRaider(server, 1, raider);
             LayerService layers = server.GetComponent<LayerService>();
-            layers.ServerMoveRaider(raider.Server, OtherLayer);
+            layers.ServerMove(raider.Server, OtherLayer);
 
             Power power = SpawnPower(server, Vector3.zero);
             yield return ExpectNoAttack(server, "A Power attacked a Raider in another Layer.", power);
 
-            layers.ServerMoveRaider(raider.Server, LayerMember.Surface);
+            layers.ServerMove(raider.Server, LayerMember.Surface);
             yield return ExpectAttack(power, "The Power never attacked once the Raider was in its Layer.");
         }
 
