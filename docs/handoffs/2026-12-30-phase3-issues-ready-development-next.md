@@ -26,7 +26,7 @@ Written 2026-12-30. Supersedes `2026-11-20-phase2-done-phase3-next.md` as the se
 | #56 | Chorister packs | #55 |
 | #57 | A raid begins, escalates and resets | #52 |
 | #58 | The Escalation director populates Matins | #56, #57 |
-| #59 | The Choir through doors | #55 |
+| #59 | The Choir through doors | #55, #57 |
 | #60 | Herald | #58 |
 | #61 | Dominion | #55 |
 | #62 | Exfil spike and wave | #58 |
