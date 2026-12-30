@@ -44,6 +44,26 @@ namespace LightRaiders.Tests
             Assert.That(IsOnScreen(lowest + Vector3.back * Slack), Is.False);
         }
 
+        [Test]
+        public void WhateverTheCameraShows_MayShow_AndLittleElse()
+        {
+            for (float right = -45f; right <= 45f; right += 0.5f)
+            {
+                for (float up = -20f; up <= 40f; up += 0.5f)
+                {
+                    foreach (float height in new[] { 0f, 1f, 2.5f })
+                    {
+                        if (IsOnScreen(new Vector3(right, height, up)))
+                            Assert.That(ViewRectangle.MayShow(right, up, 0f), Is.True, right + ", " + up + " at height " + height + " is on screen.");
+                    }
+
+                    // The ground half a meter inside what may show is shown.
+                    if (ViewRectangle.MayShow(right, up, -0.5f))
+                        Assert.That(IsOnScreen(new Vector3(right, 0f, up)), Is.True, right + ", " + up + " is off screen.");
+                }
+            }
+        }
+
         private void AssertWindUpEdge(Vector3 unit, Vector3 outward)
         {
             Assert.That(IsOnScreen(WindUpLight(unit)), Is.True, "The wind-up must be on screen at " + unit + ".");

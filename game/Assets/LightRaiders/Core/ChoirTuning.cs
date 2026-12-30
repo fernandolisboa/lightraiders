@@ -17,6 +17,18 @@ namespace LightRaiders.Core
         public const int MaxSquadSize = 3;
         public const int UnitCap = 45;
 
+        /// <summary>How long a unit glows before it can move or attack.</summary>
+        public const double ManifestSeconds = 1.5;
+        /// <summary>How far from every Raider a unit manifests when it cannot do so off their screens.</summary>
+        public const float VisibleManifestMeters = 12f;
+        /* The PRD fixes none of these three. */
+        /// <summary>Between one group and the next, however much budget is free.</summary>
+        public const double GroupPeriodSeconds = 3;
+        /// <summary>How long the points of a dead unit stay spent.</summary>
+        public const double ReplacementSeconds = 20;
+        /// <summary>At full Escalation, the share of new groups that head for Raiders instead of patrolling.</summary>
+        public const double MaxSeekingShare = 0.8;
+
         /* How every rank notices Raiders. The PRD fixes only the hearing. Sight is about what a Raider sees
          * up-screen, so that a patrol can be spotted first and avoided. */
         public const float SightMeters = 16f;
@@ -31,6 +43,23 @@ namespace LightRaiders.Core
 
         /// <summary>Half the width of a unit's graybox body: the room it needs on the far side of a door.</summary>
         public static float BodyRadiusMeters(ChoirRank rank) => rank == ChoirRank.Dominion ? 1f : 0.5f;
+
+        /// <summary>Rises evenly from none at the start of a raid.</summary>
+        public static double SeekingShare(float escalation) => MaxSeekingShare * escalation / MaxEscalation;
+
+        /// <summary>How many units of a rank manifest together.</summary>
+        public static (int Min, int Max) GroupSize(ChoirRank rank)
+        {
+            switch (rank)
+            {
+                case ChoirRank.Chorister: return (ChoristerTuning.MinPackSize, ChoristerTuning.MaxPackSize);
+                case ChoirRank.Power: return (1, 2);
+                case ChoirRank.Herald:
+                case ChoirRank.Dominion:
+                case ChoirRank.Throne: return (1, 1);
+                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
+            }
+        }
 
         /// <summary>Budget points. The Throne costs none: it is limited to one alive instead.</summary>
         public static int Cost(ChoirRank rank)

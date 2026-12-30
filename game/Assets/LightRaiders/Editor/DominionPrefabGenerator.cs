@@ -42,6 +42,7 @@ namespace LightRaiders.Editor
             Transform beam = CreateEffect(root, PrimitiveType.Cube, "Beam", beamMaterial, Vector3.one);
             Transform plateSpark = CreateEffect(root, PrimitiveType.Cube, "PlateSpark", plateSparkMaterial, Vector3.one * 0.35f);
             Transform weakPointSpark = CreateEffect(root, PrimitiveType.Sphere, "WeakPointSpark", weakPointMaterial, Vector3.one * 0.9f);
+            ChoirPrefabParts.AddManifestGlow(root, weakPointMaterial);
 
             Dominion dominion = root.AddComponent<Dominion>();
             ChoirPrefabParts.SetField(dominion, "_chargeGlow", field => field.objectReferenceValue = chargeGlow);

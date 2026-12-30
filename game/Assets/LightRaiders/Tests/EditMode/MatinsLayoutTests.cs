@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using LightRaiders.Core;
 using LightRaiders.Editor;
 using NUnit.Framework;
 using UnityEngine;
@@ -189,22 +190,77 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void PatrolRoutes_AreOnTheSurface_OnePerDistrict_AndWalkableAllTheWay()
+        public void PatrolRoutes_AreOnePerDistrictAndOneInTheUndercroft_AndWalkableAllTheWay()
         {
             PatrolRoute[] routes = _layout.PatrolRoutes;
-            Assert.That(routes.Select(r => r.GetComponentInParent<District>().Index), Is.EquivalentTo(Enumerable.Range(0, MatinsGenerator.DistrictCount)));
+            Assert.That(routes.Select(LayerOf).Count(layer => layer == MatinsGenerator.UndercroftLayer), Is.EqualTo(1));
+            Assert.That(routes.Where(route => LayerOf(route) == LayerMember.Surface).Select(r => r.GetComponentInParent<District>().Index),
+                Is.EquivalentTo(Enumerable.Range(0, MatinsGenerator.DistrictCount)));
 
             BuildNavMesh();
             foreach (PatrolRoute route in routes)
             {
-                Assert.That(route.GetComponentInParent<LayerInfo>().LayerId, Is.EqualTo(LayerMember.Surface));
                 Assert.That(route.WaypointCount, Is.GreaterThan(1));
                 for (int i = 0; i < route.WaypointCount; i++)
                 {
-                    // Room for the whole group, which walks side by side.
-                    foreach (Vector3 offset in new[] { Vector3.zero, Vector3.left, Vector3.right })
-                        Assert.That(IsWalkable(route.WaypointAt(i) + offset * PatrolSpawner.SpacingMeters), Is.True, route.WaypointAt(i) + " is not walkable.");
+                    AssertRoomForAnyGroup(route.WaypointAt(i));
                     Assert.That(HasPath(route.WaypointAt(i), route.WaypointAt(i + 1)), Is.True, "No way from " + route.WaypointAt(i) + " to " + route.WaypointAt(i + 1) + ".");
+                }
+            }
+        }
+
+        [Test]
+        public void ManifestPoints_StandOnWalkableGround_WithAWayToTheirRoute_OnTheSurfaceAndInTheUndercroft()
+        {
+            ManifestPoint[] points = _layout.ManifestPoints;
+            Assert.That(points.Select(point => point.LayerId).Distinct(), Is.EquivalentTo(new[] { LayerMember.Surface, MatinsGenerator.UndercroftLayer }));
+            Assert.That(points.Where(point => point.LayerId == LayerMember.Surface).Select(point => point.GetComponentInParent<District>().Index).Distinct(),
+                Is.EquivalentTo(Enumerable.Range(0, MatinsGenerator.DistrictCount)));
+
+            BuildNavMesh();
+            foreach (ManifestPoint point in points)
+            {
+                AssertRoomForAnyGroup(point.transform.position);
+                foreach (Transform waypoint in point.Route.transform)
+                {
+                    if (waypoint.position != point.transform.position)
+                        Assert.That(HasPath(point.transform.position, waypoint.position), Is.True, "No way from " + point.transform.position + " to " + waypoint.position + ".");
+                }
+            }
+        }
+
+        [Test]
+        public void ManifestPoints_AlwaysLeaveOneFree_WhereverTheRaidersStand()
+        {
+            ManifestSite[] sites = _layout.ManifestPoints.Select(point => new ManifestSite(
+                point.LayerId, point.LayerId == LayerMember.Surface ? LayerKind.Surface : LayerKind.Undercroft,
+                point.transform.position.x, point.transform.position.z)).ToArray();
+            ChoirRank[] powers = { ChoirRank.Power };
+
+            List<RaiderPosition> ground = new List<RaiderPosition>();
+            for (float x = -58f; x <= 58f; x += 11.6f)
+            {
+                for (float z = -18f; z <= 18f; z += 9f)
+                    ground.Add(new RaiderPosition(LayerMember.Surface, x, z));
+            }
+
+            foreach (RaiderPosition alone in ground)
+            {
+                Assert.That(sites.Any(site => site.Layer == alone.Layer
+                    && !ViewRectangle.MayShow(site.X - alone.X, site.Z - alone.Z, GroupFormation.RadiusMeters)), Is.True,
+                    "A solo Raider at " + alone.X + ", " + alone.Z + " sees every point.");
+            }
+
+            for (int a = 0; a < ground.Count; a++)
+            {
+                for (int b = a; b < ground.Count; b++)
+                {
+                    for (int c = b; c < ground.Count; c++)
+                    {
+                        Director director = new Director(30, new System.Random(1), powers, sites);
+                        Assert.That(director.TryManifest(0, 0f, 3, new ChoirRank[0], new[] { ground[a], ground[b], ground[c] }, out _), Is.True,
+                            "Raiders at " + ground[a].X + ", " + ground[b].X + " and " + ground[c].X + " stop the Choir from manifesting.");
+                    }
                 }
             }
         }
@@ -239,6 +295,21 @@ namespace LightRaiders.Tests
         }
 
         private void BuildNavMesh() => _layout.Root.AddComponent<ChoirNavMesh>().Build();
+
+        private static int LayerOf(Component component) => component.GetComponentInParent<LayerInfo>().LayerId;
+
+        private static void AssertRoomForAnyGroup(Vector3 middle)
+        {
+            foreach (int count in new[] { 1, 2, ChoristerTuning.MinPackSize, ChoristerTuning.MinPackSize + 1, ChoristerTuning.MaxPackSize })
+            {
+                for (int member = 0; member < count; member++)
+                {
+                    (float x, float z) = GroupFormation.Offset(member, count);
+                    Vector3 place = middle + new Vector3(x, 0f, z);
+                    Assert.That(IsWalkable(place), Is.True, place + " is not walkable.");
+                }
+            }
+        }
 
         private static bool IsWalkable(Vector3 point)
         {

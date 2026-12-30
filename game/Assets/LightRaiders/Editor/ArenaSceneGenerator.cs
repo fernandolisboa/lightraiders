@@ -75,7 +75,8 @@ namespace LightRaiders.Editor
             NetworkManager networkManager = BuildNetworkSession(spawnPoints);
             BuildCameraRig(networkManager);
             BuildTargetSpawner(networkManager, targetPosts);
-            BuildPatrols(networkManager, patrolRoute.transform.root.gameObject, patrolRoute);
+            BuildNavMesh(networkManager, patrolRoute.transform.root.gameObject);
+            BuildPatrol(networkManager, patrolRoute);
             HudGenerator.BuildHud(networkManager);
 
             /* Not registered in the Build Settings on purpose: editor and MPPM play modes use
@@ -309,20 +310,24 @@ namespace LightRaiders.Editor
             return route.AddComponent<PatrolRoute>();
         }
 
-        /// <summary>Makes the map walkable for the Choir, and puts a pair of Powers on each of the given routes.</summary>
-        internal static void BuildPatrols(NetworkManager networkManager, GameObject mapRoot, params PatrolRoute[] routes)
+        /// <summary>Makes the map walkable for the Choir.</summary>
+        internal static void BuildNavMesh(NetworkManager networkManager, GameObject mapRoot)
+        {
+            ChoirNavMesh navMesh = mapRoot.AddComponent<ChoirNavMesh>();
+            navMesh.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(navMesh);
+        }
+
+        /// <summary>A pair of Powers on the arena's route. It has no Escalation director.</summary>
+        private static void BuildPatrol(NetworkManager networkManager, PatrolRoute route)
         {
             NetworkObject powerPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.PowerPrefab);
             if (powerPrefab == null)
                 throw new System.InvalidOperationException("Expected the Power prefab at '" + SessionAssetPaths.PowerPrefab + "' - run GenerateAll so PowerPrefabGenerator creates it first.");
 
-            ChoirNavMesh navMesh = mapRoot.AddComponent<ChoirNavMesh>();
-            navMesh.SetNetworkManager(networkManager);
-            EditorUtility.SetDirty(navMesh);
-
             PatrolSpawner spawner = networkManager.gameObject.AddComponent<PatrolSpawner>();
             spawner.SetNetworkManager(networkManager);
-            spawner.Configure(powerPrefab, routes, unitsPerRoute: 2);
+            spawner.Configure(powerPrefab, new[] { route }, unitsPerRoute: 2);
             EditorUtility.SetDirty(spawner);
         }
 

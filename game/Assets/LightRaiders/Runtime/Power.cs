@@ -65,7 +65,7 @@ namespace LightRaiders
         private void ServerTick()
         {
             // A bolt can despawn this unit earlier in the same tick.
-            if (!IsServerInitialized)
+            if (!IsServerInitialized || _unit.IsManifesting)
                 return;
 
             ChoirSenses.PerceiveRaiders(_unit, _raiders);

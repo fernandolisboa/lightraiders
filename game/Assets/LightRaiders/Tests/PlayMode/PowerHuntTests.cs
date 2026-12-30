@@ -85,7 +85,7 @@ namespace LightRaiders.Tests
 
             yield return _harness.WaitUntil(() => powers.All(power => power.transform.position.z > 5f), "The group never walked its route.");
             Assert.That(NetworkSessionHarness.PlanarDistance(powers[0].transform.position, powers[1].transform.position),
-                Is.EqualTo(PatrolSpawner.SpacingMeters).Within(0.3f), "The group did not walk side by side.");
+                Is.EqualTo(GroupFormation.SpacingMeters).Within(0.3f), "The group did not walk side by side.");
         }
 
         [UnityTest]

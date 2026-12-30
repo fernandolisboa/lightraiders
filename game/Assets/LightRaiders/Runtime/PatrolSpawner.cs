@@ -1,5 +1,4 @@
 using FishNet.Object;
-using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -10,9 +9,6 @@ namespace LightRaiders
     /// </summary>
     public sealed class PatrolSpawner : ServerStartBehaviour
     {
-        /// <summary>Between neighbors, so that a group reads as several bodies.</summary>
-        public const float SpacingMeters = 1.5f;
-
         [SerializeField]
         private NetworkObject _prefab;
         [SerializeField]
@@ -30,23 +26,10 @@ namespace LightRaiders
         protected override void OnServerStarted()
         {
             foreach (PatrolRoute route in _routes)
-                SpawnGroup(route);
-        }
-
-        private void SpawnGroup(PatrolRoute route)
-        {
-            ChoirGroup group = new ChoirGroup();
-            Patrol patrol = new Patrol(route);
-            LayerInfo layer = route.GetComponentInParent<LayerInfo>();
-
-            for (int i = 0; i < _unitsPerRoute; i++)
             {
-                Vector3 offset = Vector3.right * ((i - (_unitsPerRoute - 1) * 0.5f) * SpacingMeters);
-                NetworkObject unit = NetworkManager.GetPooledInstantiated(
-                    _prefab, route.WaypointAt(0) + offset, Quaternion.identity, true);
-                unit.GetComponent<ChoirUnit>().ServerAssign(group, patrol, offset);
-                LayerMember.StampBeforeSpawn(unit, layer != null ? layer.LayerId : LayerMember.Surface);
-                NetworkManager.ServerManager.Spawn(unit);
+                LayerInfo layer = route.GetComponentInParent<LayerInfo>();
+                ChoirSpawner.SpawnGroup(NetworkManager, _prefab, _unitsPerRoute, route.WaypointAt(0),
+                    layer != null ? layer.LayerId : LayerMember.Surface, route);
             }
         }
     }
