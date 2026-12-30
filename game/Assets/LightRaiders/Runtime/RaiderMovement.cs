@@ -31,6 +31,7 @@ namespace LightRaiders
         private CharacterController _controller;
         private IRaiderIntentProvider _intentProvider;
         private RaiderWeapon _weapon;
+        private ShieldCells _shieldCells;
 
         private float _verticalVelocity;
 
@@ -70,6 +71,7 @@ namespace LightRaiders
             public Vector3 AimPoint;
             public bool FirePressed;
             public bool Interact;
+            public bool UseShieldCell;
 
             private uint _tick;
 
@@ -79,6 +81,7 @@ namespace LightRaiders
                 AimPoint = intent.AimPoint;
                 FirePressed = intent.FirePressed;
                 Interact = intent.Interact;
+                UseShieldCell = intent.UseShieldCell;
                 _tick = 0;
             }
 
@@ -207,6 +210,15 @@ namespace LightRaiders
                     _interactLatched = false;
                 else if (!_interactLatched && _interactCooldownTicks == 0)
                     TryUseInteractable(state, rd.GetTick());
+            }
+
+            /* Shield Cell (#53): server-only like fire, and before it, so a use
+             * started this tick already blocks this tick's shot. */
+            if (IsServerInitialized && hasInput)
+            {
+                _shieldCells ??= GetComponent<ShieldCells>();
+                if (_shieldCells != null)
+                    _shieldCells.ServerHandleUseIntent(rd.UseShieldCell);
             }
 
             /* Fire is SERVER-ONLY (ADR-0005): the server owns the projectile, the

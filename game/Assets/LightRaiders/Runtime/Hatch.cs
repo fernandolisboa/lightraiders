@@ -54,12 +54,7 @@ namespace LightRaiders
             {
                 if (!IsChannelling || base.TimeManager == null)
                     return 0f;
-                uint start = _channelStartTick.Value;
-                uint end = _channelEndTick.Value;
-                if (end <= start)
-                    return 1f;
-                uint tick = base.TimeManager.Tick;
-                return tick <= start ? 0f : Mathf.Clamp01((float)(tick - start) / (end - start));
+                return TickProgress.Of(base.TimeManager.Tick, _channelStartTick.Value, _channelEndTick.Value);
             }
         }
 

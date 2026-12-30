@@ -116,6 +116,16 @@ namespace LightRaiders
             GUI.Label(new Rect(10f, y, 500f, 22f), hatchLine);
             y += 22f;
 
+            // Shield Cells (#53): count, and progress while one is in use.
+            ShieldCells cells = _owned.GetComponent<ShieldCells>();
+            if (cells != null)
+            {
+                GUI.Label(new Rect(10f, y, 500f, 22f), cells.IsUsing
+                    ? "Shield Cell: " + Mathf.RoundToInt(cells.UseProgress * 100f) + "% (can't fire)"
+                    : "Shield Cells: " + cells.Count + " (Q)");
+                y += 22f;
+            }
+
             // Exfil (#38): every observed site that is counting down or departing.
             Vector3 position = _owned.transform.position;
             foreach (ExfilSite site in ExfilSite.Active)
