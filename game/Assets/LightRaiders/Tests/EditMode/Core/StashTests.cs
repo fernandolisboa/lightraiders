@@ -34,6 +34,14 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void Add_StoresAGunCold()
+        {
+            Stash stash = With(new ItemStack(ItemId.BeamProjector, heat: new WeaponHeat(WeaponHeat.Full, 1000)));
+
+            Assert.That(stash.Slots, Is.EqualTo(new[] { new ItemStack(ItemId.BeamProjector) }));
+        }
+
+        [Test]
         public void Add_AcceptsBeyondTheCapacity()
         {
             var stash = new Stash();

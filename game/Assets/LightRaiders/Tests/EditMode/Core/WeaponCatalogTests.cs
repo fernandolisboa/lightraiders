@@ -14,6 +14,8 @@ namespace LightRaiders.Tests
         [TestCase(ItemId.Shotgun, ItemId.HeavyAmmo, 12, 8, 1.2, 9)]
         [TestCase(ItemId.AssaultRifle, ItemId.HeavyAmmo, 22, 1, 7, 18)]
         [TestCase(ItemId.MarksmanRifle, ItemId.HeavyAmmo, 80, 1, 1.25, 24)]
+        [TestCase(ItemId.BoltCaster, ItemId.None, 120, 1, 0.8, 18)]
+        [TestCase(ItemId.BeamProjector, ItemId.None, 20, 1, 12, 12)]
         public void AWeapon_HasThePrdsNumbers(ItemId id, ItemId ammo, int damage, int pellets, double shotsPerSecond, float range)
         {
             WeaponDefinition weapon = WeaponCatalog.Get(id);
@@ -26,12 +28,39 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void EveryItemWithAMagazine_IsAWeaponThatReloads_AndNothingElseIs()
+        public void EveryGun_HasADefinition_AndNothingElseDoes()
         {
             Assert.That(
                 WeaponCatalog.All.Select(weapon => weapon.Id),
-                Is.EquivalentTo(ItemCatalog.All.Where(item => item.Magazine > 0).Select(item => item.Id)));
-            Assert.That(WeaponCatalog.All.Select(weapon => weapon.ReloadTicks(TicksPerSecond)), Is.All.GreaterThan(0u));
+                Is.EquivalentTo(ItemCatalog.All.Where(item => item.Worn == WornKind.Weapon).Select(item => item.Id)));
+        }
+
+        [Test]
+        public void AGun_EitherReloadsAMagazine_OrOverheatsAndCools()
+        {
+            foreach (WeaponDefinition weapon in WeaponCatalog.All)
+            {
+                string name = weapon.Id.ToString();
+                Assert.That(ItemCatalog.Get(weapon.Id).Magazine > 0, Is.EqualTo(!weapon.Overheats), name);
+                Assert.That(weapon.Ammo != ItemId.None, Is.EqualTo(!weapon.Overheats), name);
+                Assert.That(weapon.ReloadTicks(TicksPerSecond) > 0, Is.EqualTo(!weapon.Overheats), name);
+                Assert.That(weapon.CoolSeconds > 0, Is.EqualTo(weapon.Overheats), name);
+            }
+        }
+
+        [Test]
+        public void OnlyTheBoltCaster_Bursts_WithinTwoMeters()
+        {
+            Assert.That(
+                WeaponCatalog.All.Where(weapon => weapon.BurstMeters > 0).Select(weapon => (weapon.Id, weapon.BurstMeters)),
+                Is.EqualTo(new[] { (ItemId.BoltCaster, 2f) }));
+        }
+
+        [Test]
+        public void TheBeam_LastsThreeSeconds()
+        {
+            WeaponDefinition beam = WeaponCatalog.Get(ItemId.BeamProjector);
+            Assert.That(beam.ShotsToOverheat / beam.ShotsPerSecond, Is.EqualTo(3));
         }
 
         [Test]

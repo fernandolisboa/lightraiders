@@ -129,7 +129,13 @@ namespace LightRaiders.Tests
             new ItemStack(ItemId.Scrap, 1, 1),
             new ItemStack(ItemId.Pistol, 1, 13),
             new ItemStack(ItemId.Pistol, 1, -1),
-            new ItemStack(ItemId.Pistol, 2, 1)
+            new ItemStack(ItemId.Pistol, 2, 1),
+            new ItemStack(ItemId.Pistol, heat: new WeaponHeat(0.5f, 10)),
+            new ItemStack(ItemId.Scrap, heat: new WeaponHeat(0.5f, 10)),
+            new ItemStack(ItemId.BoltCaster, 1, 1),
+            new ItemStack(ItemId.BoltCaster, heat: new WeaponHeat(1.1f, 10)),
+            new ItemStack(ItemId.BoltCaster, heat: new WeaponHeat(-0.5f, 10)),
+            new ItemStack(ItemId.BoltCaster, heat: new WeaponHeat(float.NaN, 10))
         };
 
         [TestCaseSource(nameof(InvalidStacks))]

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FishNet.Managing.Timing;
 using FishNet.Object;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace LightRaiders
     /// spawn facing at constant speed and despawns when either its per-tick
     /// segment sweep first hits a consuming surface - world geometry (arena
     /// floor, walls, obstacles) or an opposite-side damageable, which it damages
-    /// on the way out - or its lifetime expires, whichever comes first. Pure
+    /// on the way out, along with every other one around it if the shot bursts -
+    /// or its lifetime expires, whichever comes first. Pure
     /// clients never simulate it - OnStartServer never runs there, so the tick
     /// handler is never subscribed; NetworkTransform replicates the server
     /// transform and FishNet's despawn message destroys it everywhere.
@@ -38,6 +40,11 @@ namespace LightRaiders
         private static readonly RaycastHit[] _sweepHits = new RaycastHit[16];
         private static readonly Collider[] _overlaps = new Collider[16];
         private const float ShooterProbeMeters = 0.01f;
+        /* A burst reaches over many more bodies than a segment of flight, and a saturated buffer would spare some. */
+        private static readonly Collider[] _burstOverlaps = new Collider[64];
+        private static readonly HashSet<Health> _burstTargets = new HashSet<Health>();
+        /* Off the surface that was hit, so that it does not count as cover itself. */
+        private const float BurstSetbackMeters = 0.05f;
 
         /* Server-only combat stamp, set by the firer via ServerInitCombat before
          * the object is spawned. Not networked: only the server runs hit
@@ -46,6 +53,7 @@ namespace LightRaiders
         private int _damage;
         private NetworkObject _shooter;
         private float _unsweptDistance;
+        private float _burstMeters;
 
         /// <summary>Single source of truth for lifetime-in-ticks; tests use the same conversion.</summary>
         public static uint LifetimeTicks(TimeManager timeManager, float rangeMeters = DefaultRangeMeters)
@@ -76,10 +84,14 @@ namespace LightRaiders
         /// sweep starts, so that a target closer than the muzzle is hit too.
         /// <paramref name="shooter"/> is whom the target blames for the damage.
         /// <paramref name="rangeMeters"/> is how far it flies before it expires, to within a tick of travel.
+        /// <paramref name="burstMeters"/> is how far around what it hits it damages every other target too. A shot that
+        /// expires does not burst.
         /// </summary>
         public void ServerInitCombat(
-            Side side, int damage, float unsweptDistance = 0f, NetworkObject shooter = null, float rangeMeters = DefaultRangeMeters)
+            Side side, int damage, float unsweptDistance = 0f, NetworkObject shooter = null, float rangeMeters = DefaultRangeMeters,
+            float burstMeters = 0f)
         {
+            _burstMeters = burstMeters;
             _rangeMeters = rangeMeters;
             _shooter = shooter;
             _side = side;
@@ -123,6 +135,8 @@ namespace LightRaiders
                  * no target. */
                 if (damageable != null)
                     damageable.ApplyDamageOnServer(_damage, _shooter, -forward);
+                if (_burstMeters > 0f)
+                    Burst(hitPoint - forward * BurstSetbackMeters, damageable);
 
                 /* Place the server object at the surface/target for its final
                  * tick so the server-truth stop pose is the hit point. Observers
@@ -164,6 +178,33 @@ namespace LightRaiders
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Damages every target whose body is within the burst once, except the one the shot struck. World geometry
+        /// shields from it, as it does from a shot.
+        /// </summary>
+        private void Burst(Vector3 center, Health struck)
+        {
+            int count = Physics.OverlapSphereNonAlloc(
+                center, _burstMeters, _burstOverlaps, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            _burstTargets.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                Health health = _burstOverlaps[i].GetComponentInParent<Health>();
+                // A body can have several colliders.
+                if (IsTarget(health) && health != struck)
+                    _burstTargets.Add(health);
+            }
+
+            foreach (Health health in _burstTargets)
+            {
+                Vector3 position = health.transform.position;
+                Vector3 from = center - position;
+                from.y = 0f;
+                if (ChoirSenses.HasLineOfSight(position, position + from))
+                    health.ApplyDamageOnServer(_damage, _shooter, from);
+            }
         }
 
         /// <summary>An opposite-side damageable of this server.</summary>

@@ -5,8 +5,8 @@ using System.Linq;
 namespace LightRaiders.Core
 {
     /// <summary>
-    /// The guns that fire rounds. Damage, rate and range are from the Phase 4 PRD (#82); spread and reload times are
-    /// first guesses. Choir-tech Weapons overheat instead and are not here yet (#94).
+    /// Every gun. Damage, rate, range, the burst and the 3 seconds of beam are from the Phase 4 PRD (#82); spread, reload
+    /// and cooling times, and how many bolts overheat the bolt-caster, are first guesses.
     /// </summary>
     public static class WeaponCatalog
     {
@@ -21,7 +21,14 @@ namespace LightRaiders.Core
             new WeaponDefinition(
                 ItemId.AssaultRifle, ItemId.HeavyAmmo, damage: 22, shotsPerSecond: 7, rangeMeters: 18, reloadSeconds: 2.2, spreadDegrees: 2.5f),
             new WeaponDefinition(
-                ItemId.MarksmanRifle, ItemId.HeavyAmmo, damage: 80, shotsPerSecond: 1.25, rangeMeters: 24, reloadSeconds: 2.5)
+                ItemId.MarksmanRifle, ItemId.HeavyAmmo, damage: 80, shotsPerSecond: 1.25, rangeMeters: 24, reloadSeconds: 2.5),
+
+            // The Choir-tech Weapons (#94).
+            new WeaponDefinition(
+                ItemId.BoltCaster, ItemId.None, damage: 120, shotsPerSecond: 0.8, rangeMeters: 18, shotsToOverheat: 5, coolSeconds: 3,
+                burstMeters: 2f),
+            new WeaponDefinition(
+                ItemId.BeamProjector, ItemId.None, damage: 20, shotsPerSecond: 12, rangeMeters: 12, shotsToOverheat: 36, coolSeconds: 4)
         };
 
         private static readonly Dictionary<ItemId, WeaponDefinition> ById = Definitions.ToDictionary(weapon => weapon.Id);

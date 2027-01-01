@@ -139,7 +139,7 @@ The consumable that refills the Shield. The per-fight attrition cost that ties c
 _Avoid_: Battery, charge
 
 **Choir-tech Weapon**:
-A gun craftable only from Choir Remnants, firing slower, brighter, harder-hitting bolts of the same character the Choir fires at players.
+A gun craftable only from Choir Remnants, firing bright, hard-hitting bolts of the same character the Choir fires at players, one at a time or as a beam. It uses no ammo: firing fills its heat bar, and a full one locks it until it is cold.
 _Avoid_: Laser weapon, energy weapon, alien weapon
 
 ## Progression

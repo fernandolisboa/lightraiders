@@ -4,8 +4,9 @@ namespace LightRaiders.Core
 {
     /// <summary>
     /// What a Raider does with the two guns it wears: which one is in hand, when it may fire, and its reload. It reads
-    /// the slots of an <see cref="Inventory"/> and never changes them: the caller spends the round of a shot, and
-    /// calls <see cref="Inventory.Reload"/> when a reload is done. So a reload that is cancelled costs nothing.
+    /// the slots of an <see cref="Inventory"/> and never changes them: the caller calls
+    /// <see cref="Inventory.TrySpendShot"/> for a shot, and <see cref="Inventory.Reload"/> when a reload is done. So a
+    /// reload that is cancelled costs nothing.
     /// </summary>
     public sealed class WeaponHandling
     {
@@ -72,13 +73,16 @@ namespace LightRaiders.Core
         }
 
         /// <summary>
-        /// Whether the gun in hand fires in this tick of a held trigger. The caller then spends one round from
+        /// Whether the gun in hand fires in this tick of a held trigger. The caller then spends the shot from
         /// <see cref="Slot"/>.
         /// </summary>
         public bool TryFire(IReadOnlyList<ItemStack> slots, uint tick, out WeaponDefinition weapon)
         {
             ItemStack gun = slots[Slot];
-            if (!WeaponCatalog.TryGet(gun.Id, out weapon) || gun.Rounds == 0 || IsReloading || tick < _nextShotTick)
+            if (!WeaponCatalog.TryGet(gun.Id, out weapon)
+                || !weapon.CanFire(gun, tick, _ticksPerSecond)
+                || IsReloading
+                || tick < _nextShotTick)
                 return false;
 
             // A shot less than a tick late keeps the rhythm of the one before it.

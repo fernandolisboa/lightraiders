@@ -6,9 +6,9 @@ using UnityEngine;
 namespace LightRaiders
 {
     /// <summary>
-    /// The guns a Raider wears (#88), on the server only (ADR-0005). RaiderMovement's Replicate passes the intent in on
-    /// the server branch, so firing, reloading and swapping are never predicted. <see cref="WeaponHandling"/> decides;
-    /// this spends the rounds, rolls the spread and spawns the Projectiles along the authoritative facing.
+    /// The guns a Raider wears (#88, #94), on the server only (ADR-0005). RaiderMovement's Replicate passes the intent
+    /// in on the server branch, so firing, reloading and swapping are never predicted. <see cref="WeaponHandling"/> decides;
+    /// this spends the shots, rolls the spread and spawns the Projectiles along the authoritative facing.
     /// </summary>
     [RequireComponent(typeof(RaiderInventory))]
     public sealed class RaiderWeapon : NetworkBehaviour
@@ -49,6 +49,18 @@ namespace LightRaiders
         public float ReloadProgress => IsReloading && base.TimeManager != null
             ? TickProgress.Of(base.TimeManager.Tick, _reloadStartTick.Value, _reloadEndTick.Value)
             : 0f;
+
+        /// <summary>0..1, how hot the gun in hand is by this peer's view of the server tick.</summary>
+        public float Heat => TryGetHot(out WeaponDefinition weapon)
+            ? weapon.HeatAt(InHand.Heat, base.TimeManager.Tick, base.TimeManager.TickRate)
+            : 0f;
+
+        /// <summary>Whether the gun in hand is locked until it is cold, by this peer's view of the server tick.</summary>
+        public bool IsOverheated => TryGetHot(out WeaponDefinition weapon)
+            && weapon.IsOverheated(InHand.Heat, base.TimeManager.Tick, base.TimeManager.TickRate);
+
+        private bool TryGetHot(out WeaponDefinition weapon) =>
+            WeaponCatalog.TryGet(InHand.Id, out weapon) && weapon.Overheats && base.TimeManager != null;
 
         /// <summary>Server only: the tick of the latest shot, 0 before any. The Choir hears it.</summary>
         public uint LastShotTick { get; private set; }
@@ -119,7 +131,7 @@ namespace LightRaiders
             uint tick = base.TimeManager.Tick;
             if (!_handling.TryFire(_inventory.Slots, tick, out WeaponDefinition weapon))
                 return;
-            _inventory.ServerSpendRound(_handling.Slot);
+            _inventory.ServerSpendShot(_handling.Slot);
             LastShotTick = tick;
 
             for (int pellet = 0; pellet < weapon.Pellets; pellet++)
@@ -139,14 +151,28 @@ namespace LightRaiders
              * RPCs exist on it. */
             NetworkObject nob = base.NetworkManager.GetPooledInstantiated(_projectilePrefab, origin, rotation, true);
 
+            // The spawn message carries the scale, so every client sees it.
+            nob.transform.localScale = ShotScale(weapon.Id);
+
             /* Stamp the shot BEFORE spawning so hit detection has its side/damage
              * from the first tick: on the Raider side, so it damages hostile-side
              * targets only - never the shooter, never other Raiders. */
             nob.GetComponent<Projectile>().ServerInitCombat(
-                Side.Raider, weapon.Damage, UnsweptDistance, NetworkObject, weapon.RangeMeters);
+                Side.Raider, weapon.Damage, UnsweptDistance, NetworkObject, weapon.RangeMeters, weapon.BurstMeters);
             // The shot lives in the shooter's Layer (ADR-0008): only that Layer observes it.
             LayerMember.StampBeforeSpawn(nob, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(nob);
+        }
+
+        /// <summary>Until Phase 6 gives each gun its own shot: a big bolt, and a beam of bars that touch end to end.</summary>
+        private static Vector3 ShotScale(ItemId gun)
+        {
+            switch (gun)
+            {
+                case ItemId.BoltCaster: return Vector3.one * 2.5f;
+                case ItemId.BeamProjector: return new Vector3(0.6f, 0.6f, 4f);
+                default: return Vector3.one;
+            }
         }
 
         private void ServerTick()

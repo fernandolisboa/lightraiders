@@ -125,13 +125,21 @@ namespace LightRaiders.Core
             return true;
         }
 
-        /// <summary>Spends one round from the magazine of the gun in a slot, if it has any.</summary>
-        public bool TrySpendRound(int slot)
+        /// <summary>
+        /// What one shot costs the gun in a slot: a round from its magazine, or heat. False if it has no round left or
+        /// is overheated.
+        /// </summary>
+        public bool TrySpendShot(int slot, uint tick, int ticksPerSecond)
         {
-            if (!Exists(slot) || _slots[slot].Rounds == 0)
+            if (!Exists(slot)
+                || !WeaponCatalog.TryGet(_slots[slot].Id, out WeaponDefinition weapon)
+                || !weapon.CanFire(_slots[slot], tick, ticksPerSecond))
                 return false;
 
-            _slots[slot] = _slots[slot].WithRounds(_slots[slot].Rounds - 1);
+            ItemStack gun = _slots[slot];
+            _slots[slot] = weapon.Overheats
+                ? gun.WithHeat(weapon.HeatAfterShot(gun.Heat, tick, ticksPerSecond))
+                : gun.WithRounds(gun.Rounds - 1);
             return true;
         }
 

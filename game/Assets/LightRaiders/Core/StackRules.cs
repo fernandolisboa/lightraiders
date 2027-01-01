@@ -12,7 +12,14 @@ namespace LightRaiders.Core
             && stack.Count > 0
             && stack.Rounds >= 0
             && stack.Rounds <= item.Magazine
-            && (stack.Rounds == 0 || stack.Count == 1);
+            && (stack.Rounds == 0 || stack.Count == 1)
+            && (stack.Heat == default || CanBeThisHot(stack));
+
+        private static bool CanBeThisHot(ItemStack stack) =>
+            WeaponCatalog.TryGet(stack.Id, out WeaponDefinition weapon)
+            && weapon.Overheats
+            && stack.Heat.Level > 0
+            && stack.Heat.Level <= WeaponHeat.Full;
 
         /// <summary>Whether the two may share a slot, room permitting.</summary>
         public static bool Stacks(ItemStack a, ItemStack b) =>
