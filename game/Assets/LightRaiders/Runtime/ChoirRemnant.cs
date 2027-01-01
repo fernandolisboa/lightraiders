@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LightRaiders
 {
     /// <summary>
-    /// A Choir Remnant on the ground (#64), collected by walking over it. Server-simulated: it gathers the
+    /// A Choir Remnant (#64) or a Relic (#95) that a corpse left on the ground, collected by walking over it. Server-simulated: it gathers the
     /// Raiders of its Layer with room for it, <see cref="RemnantRules"/> picks the collector, and it despawns for
     /// everyone. With nobody to take it, it stays.
     /// </summary>
@@ -21,7 +21,7 @@ namespace LightRaiders
         /// <summary>Server only.</summary>
         public ItemId Item => _item.Id;
 
-        /// <summary>Server: which Remnant this is. Call before it is spawned; without it nobody can collect it.</summary>
+        /// <summary>Server: which item this is. Call before it is spawned; without it nobody can collect it.</summary>
         public void ServerInit(ItemId item) => _item = new ItemStack(item);
 
         public override void OnStartServer() => base.TimeManager.OnPostTick += ServerTick;

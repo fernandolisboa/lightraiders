@@ -125,6 +125,34 @@ namespace LightRaiders.Core
             return true;
         }
 
+        /// <summary>Spends one round from the magazine of the gun in a slot, if it has any.</summary>
+        public bool TrySpendRound(int slot)
+        {
+            if (!Exists(slot) || _slots[slot].Rounds == 0)
+                return false;
+
+            _slots[slot] = _slots[slot].WithRounds(_slots[slot].Rounds - 1);
+            return true;
+        }
+
+        /// <summary>
+        /// Fills the magazine of the gun in a slot with ammo from this inventory, as far as there is any. Returns how
+        /// many rounds went in.
+        /// </summary>
+        public int Reload(int slot)
+        {
+            if (!Exists(slot) || !WeaponCatalog.TryGet(_slots[slot].Id, out WeaponDefinition weapon))
+                return 0;
+
+            ItemStack gun = _slots[slot];
+            int rounds = Math.Min(ItemCatalog.Get(gun.Id).Magazine - gun.Rounds, CountOf(weapon.Ammo));
+            if (!TryUse(weapon.Ammo, rounds))
+                return 0;
+
+            _slots[slot] = gun.WithRounds(gun.Rounds + rounds);
+            return rounds;
+        }
+
         /// <summary>Into an empty slot, or onto a matching stack as far as there is room.</summary>
         public Refusal Move(int from, int to)
         {

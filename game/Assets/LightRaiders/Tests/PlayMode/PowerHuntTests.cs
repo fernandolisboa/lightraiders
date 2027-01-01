@@ -192,6 +192,42 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheSilenceRelic_KeepsAShotFromBeingHeard()
+        {
+            NetworkManager server = StartServer(new Vector3(8f, 1f, 0f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            CreateBox("Wall", new Vector3(4f, 1f, 0f), new Vector3(1f, 2f, 6f));
+            MakeWalkable(server);
+            Power power = SpawnPower(server, Vector3.zero);
+            Vector3 away = new Vector3(30f, 0f, 0f);
+
+            NetworkSessionHarness.Wear(raider.Server, ItemId.SilenceRelic);
+            yield return FireOnce(server, raider, away);
+            yield return ExpectNoStep(server, power, "The Power heard a silent shot.");
+
+            // Positive control: the Relic was the only thing in the way.
+            NetworkSessionHarness.Wear(raider.Server, ItemId.WaygateRelic);
+            yield return FireOnce(server, raider, away);
+            yield return ExpectAttack(power, "The Power never heard the shot.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheSilenceRelic_DoesNotHideAShotThatHits()
+        {
+            // Farther than the Power sees or hears, but within reach of a shot.
+            NetworkManager server = StartServer(new Vector3(0f, 1f, -17.5f));
+            RaiderHandle raider = new RaiderHandle();
+            yield return AddNeutralRaider(server, 1, raider);
+            MakeWalkable(server);
+            Power power = SpawnPower(server, Vector3.zero);
+            NetworkSessionHarness.Wear(raider.Server, ItemId.SilenceRelic);
+
+            yield return FireOnce(server, raider, Vector3.zero);
+            yield return ExpectStepToward(power, raider, "The Power never went after the Raider who shot it.");
+        }
+
+        [UnityTest]
         public IEnumerator Noticing_AlertsTheGroup_AndNobodyElse()
         {
             NetworkManager server = StartServer(new Vector3(8f, 1f, 0f));

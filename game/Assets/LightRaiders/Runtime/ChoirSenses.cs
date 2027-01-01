@@ -64,7 +64,8 @@ namespace LightRaiders
                 raiders.Add(new PerceivedRaider(
                     owned.ObjectId, raider.x - position.x, raider.z - position.z,
                     inLineOfSight: HasLineOfSight(position, raider),
-                    hasFired: IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
+                    hasFired: !RelicRules.SilencesShots(RaiderInventory.WornRelicOf(owned))
+                        && IsSinceLastLook(owned.GetComponent<RaiderWeapon>().LastShotTick, tick),
                     hasHurtUnit: health.LastAttacker == owned && IsSinceLastLook(health.LastDamageTick, tick)));
             }
         }
