@@ -21,5 +21,5 @@ Phase 4 gives players things worth keeping: a Stash and Lumens. The target for t
 
 - **Until there are official servers, a player has a separate Stash with each host,** and a host can edit the files. That is acceptable among friends only.
 - The id works as a password: whoever presents it gets that profile. It must never be replicated to, or logged for, other players.
-- Items handed to a squadmate before losing the connection, or before the host crashes, exist twice: the squadmate has them, and the record returns them. Accepted among friends with the rule for lost connections (#82, decision 4); revisit it for official servers.
+- Items handed to a squadmate who extracts with them exist twice if the giver then loses the connection, because the record returns what was brought. Accepted among friends with the rule for lost connections (#82, decision 4); revisit it for official servers.
 - Loading closes an open record, so a profile is loaded once per session of the host. Official servers that hand a profile from one process to another will need to tell a crash from a raid still running elsewhere.
