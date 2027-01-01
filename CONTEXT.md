@@ -73,7 +73,7 @@ The connective Layer beneath a map's Surface: a tunnel network with entrances in
 _Avoid_: Tunnels, sewers, underground, catacombs
 
 **Waygate**:
-A fixed teleporter linking two points on a map. Only 1–3 exist per map, and any player's use puts that gate on a shared cooldown.
+A fixed teleporter linking two points on a map. Only 1–3 exist per map, and any player's use of a ready gate puts the linked pair on a shared cooldown, which only a Relic gets past.
 _Avoid_: Teleporter, portal
 
 **Fallen**:
@@ -110,7 +110,7 @@ Reserved post-slice ranks: Virtues (support/healers), Principalities (zone comma
 The between-raid crafting station at the player's base. Crafting happens only here (in-raid crafting is deferred, not rejected).
 
 **Recycler**:
-The between-raid station that breaks any item into Materials. What makes junk worth carrying home.
+The between-raid station that breaks any item into Materials. What makes junk worth carrying home. Materials and ammo leave nothing behind, so recycling them only clears room in the Stash. The rounds in a recycled gun are lost.
 _Avoid_: Scrapper, salvage
 
 **Loot families**:

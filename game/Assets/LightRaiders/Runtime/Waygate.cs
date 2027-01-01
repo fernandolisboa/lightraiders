@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
 {
     /// <summary>
     /// One end of a Waygate pair (CONTEXT.md "Waygate"): a fixed teleporter to its
-    /// partner. Any use puts BOTH gates on one shared cooldown. Networked and
+    /// partner. A use of a ready pair puts BOTH gates on one shared cooldown; the Waygate Relic passes a
+    /// cooling one without touching it. Networked and
     /// Layer-scoped (ADR-0008), spawned in pairs by <see cref="WaygateSpawner"/>.
     ///
     /// Everything a client needs to predict a use is replicated on THIS gate - the
@@ -21,7 +23,7 @@ namespace LightRaiders
         /// <summary>Planar reach for using a gate (same as a door).</summary>
         public const float UseRadius = 1.5f;
         public const float UseHeightTolerance = 2f;
-        /// <summary>Shared cooldown after any use (PRD #31 tuning).</summary>
+        /// <summary>Shared cooldown after a use of a ready pair (PRD #31 tuning).</summary>
         public const float CooldownSeconds = 90f;
         /// <summary>Arrival distance in front of the partner gate, beyond UseRadius.</summary>
         public const float ExitDistance = 2.5f;
@@ -97,14 +99,21 @@ namespace LightRaiders
             _destinationLayer.Value = LayerMember.ServerLayerOf(partner);
         }
 
+        /// <summary>What a use would do by this peer's view, for a Raider wearing this Relic.</summary>
+        public GateUse UseBy(ItemId relic) => RelicRules.UseWaygate(IsReady, relic);
+
         /// <summary>
-        /// Server: consumes a use if the pair is ready, starting the shared
-        /// cooldown on both gates. Returns false (and changes nothing) otherwise.
+        /// Server: whether a Raider wearing this Relic may go through now. A use of a ready pair starts the shared
+        /// cooldown on both gates; nothing else changes it.
         /// </summary>
-        public bool ServerTryUse()
+        public bool ServerTryUse(ItemId relic)
         {
-            if (!IsServerInitialized || _partner == null || !IsReady)
+            if (!IsServerInitialized || _partner == null)
                 return false;
+
+            GateUse use = UseBy(relic);
+            if (use != GateUse.StartsCooldown)
+                return use == GateUse.LeavesCooldown;
 
             uint end = base.TimeManager.Tick + CooldownTicks(base.TimeManager);
             _cooldownEndTick.Value = end;

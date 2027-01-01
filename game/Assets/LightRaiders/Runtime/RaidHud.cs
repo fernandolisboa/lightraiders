@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using FishNet.Managing;
 using FishNet.Object;
 using LightRaiders.Core;
@@ -68,25 +67,22 @@ namespace LightRaiders
                 WeaponDefinition definition = WeaponCatalog.Get(gun.Id);
                 if (definition.Overheats)
                 {
-                    return NameOf(gun.Id) + ": " + Mathf.CeilToInt(weapon.Heat * 100f) + "% heat"
+                    return ItemText.NameOf(gun.Id) + ": " + Mathf.CeilToInt(weapon.Heat * 100f) + "% heat"
                         + (weapon.IsOverheated ? " | Overheated, cooling down" : string.Empty) + " | Swap (X)";
                 }
 
-                return NameOf(gun.Id) + ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
-                    + " | " + NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo)
+                return ItemText.NameOf(gun.Id) + ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
+                    + " | " + ItemText.NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo)
                     + (weapon.IsReloading
                     ? " | Reloading " + Mathf.RoundToInt(weapon.ReloadProgress * 100f) + "%"
                     : " | Reload (R), swap (X)");
             }
         }
 
-        /// <summary>"Light Ammo" for LightAmmo.</summary>
-        private static string NameOf(ItemId id) => Regex.Replace(id.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
-
         private void Update()
         {
             if (_owned == null || !_owned.IsSpawned)
-                Acquire(FindOwnedRaider());
+                Acquire(Raider.FindOwned(_networkManager));
 
             if (_owned == null)
                 return;
@@ -116,20 +112,6 @@ namespace LightRaiders
 
         private void OnDisable() => Acquire(null);
 
-        private NetworkObject FindOwnedRaider()
-        {
-            if (_networkManager == null || !_networkManager.Initialized)
-                return null;
-
-            foreach (NetworkObject networkObject in _networkManager.ClientManager.Objects.Spawned.Values)
-            {
-                if (networkObject != null && networkObject.IsOwner && networkObject.GetComponent<Raider>() != null)
-                    return networkObject;
-            }
-
-            return null;
-        }
-
         private void OnGUI()
         {
             if (_owned == null)
@@ -145,9 +127,15 @@ namespace LightRaiders
             if (gate != null)
             {
                 float remaining = gate.CooldownRemainingSeconds;
-                GUI.Label(new Rect(10f, y, 400f, 22f), remaining > 0f
-                    ? "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s"
-                    : "Waygate: ready (E)");
+                string gateLine = "Waygate: ready (E)";
+                if (remaining > 0f)
+                {
+                    gateLine = "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s";
+                    if (gate.UseBy(RaiderInventory.WornRelicOf(_owned)) != GateUse.Refused)
+                        gateLine += ", your Relic opens it (E)";
+                }
+
+                GUI.Label(new Rect(10f, y, 400f, 22f), gateLine);
                 y += 22f;
             }
 
@@ -171,10 +159,16 @@ namespace LightRaiders
             GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
             y += 22f;
 
+            if (LootHolder.FindInReach(_ownedMovement, holder => holder.HasItems) != null)
+            {
+                GUI.Label(new Rect(10f, y, 400f, 22f), "Items in reach (Tab to open)");
+                y += 22f;
+            }
+
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + NameOf(use.Item)
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + ItemText.NameOf(use.Item)
                     + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }

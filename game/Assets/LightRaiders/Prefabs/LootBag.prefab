@@ -10,9 +10,10 @@ GameObject:
   m_Component:
   - component: {fileID: 7137557657203362521}
   - component: {fileID: 4433709594424519700}
-  - component: {fileID: 3098451377629675928}
   - component: {fileID: 2602157830092589538}
   - component: {fileID: 8346326844593349034}
+  - component: {fileID: 8081961009103133593}
+  - component: {fileID: 3098451377629675928}
   m_Layer: 0
   m_Name: LootBag
   m_TagString: Untagged
@@ -93,21 +94,6 @@ MonoBehaviour:
   _preventDespawnOnDisconnect: 0
   _defaultDespawnType: 0
   _initializedTimestamp: 0
---- !u!114 &3098451377629675928
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1069689922057747626}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7859c667e8e2d1147b0530f5bd85f6f4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: LightRaiders.Runtime::LightRaiders.LootBag
-  _componentIndexCache: 255
-  _addedNetworkObject: {fileID: 4433709594424519700}
-  _networkObjectCache: {fileID: 0}
 --- !u!114 &2602157830092589538
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -139,6 +125,36 @@ MonoBehaviour:
   _updateHostVisibility: 1
   _observerConditions:
   - {fileID: 11400000, guid: c3f5fda94242f5245a84c830aa67769e, type: 2}
+--- !u!114 &8081961009103133593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069689922057747626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29f865ea588f4732be86e160e5fc9cf5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LightRaiders.Runtime::LightRaiders.LootHolder
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 4433709594424519700}
+  _networkObjectCache: {fileID: 0}
+--- !u!114 &3098451377629675928
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069689922057747626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7859c667e8e2d1147b0530f5bd85f6f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: LightRaiders.Runtime::LightRaiders.LootBag
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 4433709594424519700}
+  _networkObjectCache: {fileID: 0}
 --- !u!1 &1545698893957462210
 GameObject:
   m_ObjectHideFlags: 0
