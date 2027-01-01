@@ -1,4 +1,3 @@
-using FishNet.Component.Spawning;
 using FishNet.Managing;
 using FishNet.Managing.Object;
 using FishNet.Object;
@@ -99,7 +98,7 @@ namespace LightRaiders.Editor
         internal static bool IsGeneratedSessionRoot(string name)
             => name == NetworkSessionRootName || name == RaiderCameraRigName || name == DefaultCameraName
                 || name == HudGenerator.ScreenHudRootName || name == HudGenerator.WorldBarsRootName
-                || name == InventoryScreenGenerator.RootName;
+                || name == InventoryScreenGenerator.RootName || name == FoldScreenGenerator.RootName;
 
         private static Transform[] BuildArena(out Transform[] targetPosts, out PatrolRoute patrolRoute)
         {
@@ -204,20 +203,14 @@ namespace LightRaiders.Editor
                 throw new System.InvalidOperationException("Expected a DefaultPrefabObjects asset at '" + SessionAssetPaths.DefaultPrefabObjects + "' but none was found — check FishNet's prefab-generation settings (Fish-Networking > Configuration) and rerun generation.");
             networkManager.SpawnablePrefabs = defaultPrefabObjects;
 
-            PlayerSpawner spawner = session.AddComponent<PlayerSpawner>();
             NetworkObject raiderPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.RaiderPrefab);
             if (raiderPrefab == null)
                 throw new System.InvalidOperationException("Expected the Raider prefab (with a NetworkObject) at '" + SessionAssetPaths.RaiderPrefab + "' but none was found — RaiderPrefabGenerator.Generate should have created it earlier in this run; rerun generation and check the log.");
-            spawner.SetPlayerPrefab(raiderPrefab);
-            spawner.Spawns = spawnPoints;
 
             session.AddComponent<SessionBootstrap>();
 
-            /* Death consequences (#18): the RaiderRespawner (server-only) drops a loot
-             * bag and respawns a dead Raider - owned by the same connection - after a
-             * delay. It shares the session NetworkManager, Raider prefab, and spawn
-             * points with PlayerSpawner but does NOT spawn on connect; PlayerSpawner
-             * still owns the initial spawn. */
+            /* Spawns the Raider of a player who enters a raid (#92), and carries out a death (#18): a loot bag and,
+             * after a delay, another Raider owned by the same connection. Server-only. */
             RaiderRespawner respawner = session.AddComponent<RaiderRespawner>();
             NetworkObject lootBagPrefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(SessionAssetPaths.LootBagPrefab);
             if (lootBagPrefab == null)
@@ -234,11 +227,11 @@ namespace LightRaiders.Editor
             LayerService layerService = session.AddComponent<LayerService>();
             layerService.SetNetworkManager(networkManager);
 
-            /* Extraction (#38): the server path shared by Exfil and Hatches -
-             * despawn, Extracted notice, debug rejoin. Idle in the arena. */
-            ExtractionService extraction = session.AddComponent<ExtractionService>();
-            extraction.SetNetworkManager(networkManager);
-            EditorUtility.SetDirty(extraction);
+            /* The Fold (#92): nobody has a Raider until they enter a raid from there. Extraction (#38) and a final
+             * death lead back to it. */
+            FoldService fold = session.AddComponent<FoldService>();
+            fold.SetNetworkManager(networkManager);
+            EditorUtility.SetDirty(fold);
 
             // The raid (#57): it begins with the first Raider in play and resets when none is left.
             RaidService raid = session.AddComponent<RaidService>();
@@ -246,7 +239,6 @@ namespace LightRaiders.Editor
             EditorUtility.SetDirty(raid);
 
             EditorUtility.SetDirty(networkManager);
-            EditorUtility.SetDirty(spawner);
             EditorUtility.SetDirty(respawner);
             EditorUtility.SetDirty(layerService);
 
@@ -284,11 +276,6 @@ namespace LightRaiders.Editor
             raidHud.SetNetworkManager(networkManager);
             raidHud.SetFade(fade);
             EditorUtility.SetDirty(raidHud);
-
-            /* Extracted overlay + F8 debug rejoin (#38). */
-            ExtractionClient extractionClient = rigGo.AddComponent<ExtractionClient>();
-            extractionClient.SetNetworkManager(networkManager);
-            EditorUtility.SetDirty(extractionClient);
 
             // Escalation as players feel it, and as the developer reads it (#57).
             RaidAnnouncements announcements = rigGo.AddComponent<RaidAnnouncements>();

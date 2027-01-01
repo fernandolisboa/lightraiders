@@ -50,29 +50,8 @@ namespace LightRaiders.Tests
 
         [TestCase("Inventory")]
         [TestCase("Loot")]
-        public void NothingOverlaps_AndEverythingIsInsideItsPanel(string panelName)
-        {
-            var panel = (RectTransform)_root.transform.Find("View/" + panelName);
-            Rect[] parts = panel.Cast<RectTransform>()
-                .Select(part => new Rect(part.anchoredPosition.x, -part.anchoredPosition.y, part.sizeDelta.x, part.sizeDelta.y))
-                .ToArray();
+        public void NothingOverlaps_AndEverythingIsInsideItsPanel(string panelName) => ScreenChecks.AssertReadable(_root, panelName);
 
-            Assert.That(panel.sizeDelta.y, Is.LessThan(1080f));
-            for (int i = 0; i < parts.Length; i++)
-            {
-                Assert.That(parts[i].xMin >= 0f && parts[i].yMin >= 0f && parts[i].xMax <= panel.sizeDelta.x && parts[i].yMax <= panel.sizeDelta.y, parts[i].ToString());
-                for (int j = i + 1; j < parts.Length; j++)
-                    Assert.That(parts[i].Overlaps(parts[j]), Is.False, parts[i] + " and " + parts[j]);
-            }
-        }
-
-        private ItemTile[] Tiles(string field)
-        {
-            SerializedProperty tiles = _screen.FindProperty(field);
-            return Enumerable.Range(0, tiles.arraySize)
-                .Select(i => (ItemTile)tiles.GetArrayElementAtIndex(i).objectReferenceValue)
-                .Where(tile => tile != null)
-                .ToArray();
-        }
+        private ItemTile[] Tiles(string field) => ScreenChecks.Tiles(_screen, field);
     }
 }

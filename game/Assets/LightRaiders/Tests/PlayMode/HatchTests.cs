@@ -89,11 +89,8 @@ namespace LightRaiders.Tests
             hatches.SetNetworkManager(server);
 
             NetworkManager clientA = _harness.CreateNetworkManager(withSpawner: false);
-            GameObject overlayGo = new GameObject("ExtractionClientA");
-            _sceneObjects.Add(overlayGo);
-            ExtractionClient overlayA = overlayGo.AddComponent<ExtractionClient>();
+            FoldClient foldA = NetworkSessionHarness.AddFold(clientA);
             clientA.ClientManager.StartConnection();
-            overlayA.SetNetworkManager(clientA);
             yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "Client A never saw its owned Raider.");
             NetworkManager clientB = _harness.CreateNetworkManager(withSpawner: false);
             clientB.ClientManager.StartConnection();
@@ -149,8 +146,8 @@ namespace LightRaiders.Tests
                 "An uninterrupted channel never extracted A.",
                 Hatch.ChannelSeconds + 10f);
             Assert.That(keysLeftAtCompletion, Is.EqualTo(0), "Completing the channel did not consume the key.");
-            yield return _harness.WaitUntil(() => overlayA.IsExtracted, "A's client never got the Extracted notice.");
-            Assert.That(overlayA.LastRoute, Is.EqualTo(ExtractionRoute.Hatch));
+            yield return _harness.WaitUntil(() => foldA.LastRaid != null, "A's client never heard of the extraction.");
+            Assert.That(foldA.LastRaid.Value.Route, Is.EqualTo(ExtractionRoute.Hatch));
             Assert.That(hatchOnServer.IsChannelling, Is.False);
         }
     }

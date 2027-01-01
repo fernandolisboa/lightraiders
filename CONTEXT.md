@@ -33,7 +33,7 @@ The player's persistent home inventory between raids. Never at risk; death canno
 _Avoid_: Bank, storage, inventory (ambiguous with in-raid inventory)
 
 **Loadout**:
-What a player picks from their Stash to take into a raid. The free kit is added to it, never picked from the Stash.
+What a player picks from their Stash to take into a raid. The free kit fills in what is missing from it, and is never picked from the Stash.
 _Avoid_: Build, gear set
 
 **Free kit**:

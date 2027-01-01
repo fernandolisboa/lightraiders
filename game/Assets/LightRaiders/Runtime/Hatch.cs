@@ -12,7 +12,7 @@ namespace LightRaiders
     /// Hatch Key interacts in reach to start a 5 s channel, tracked on the server.
     /// Leaving the channel radius, changing Layer, or taking any damage cancels it
     /// and keeps the key; completing it consumes the key and extracts the Raider
-    /// through <see cref="ExtractionService"/> (the same path as Exfil). One
+    /// through <see cref="FoldService"/> (the same path as Exfil). One
     /// channel per Hatch at a time. The channeller and the channel's start and end
     /// ticks are SyncVars so the HUD can show progress.
     /// </summary>
@@ -136,14 +136,14 @@ namespace LightRaiders
 
             ServerChannelCompleted?.Invoke(raider, inventory.CountOf(ItemId.HatchKey));
 
-            ExtractionService extraction = ExtractionService.Of(base.NetworkManager);
-            if (extraction == null)
+            FoldService fold = FoldService.Of(base.NetworkManager);
+            if (fold == null)
             {
-                Debug.LogError("Hatch completed with no ExtractionService beside the NetworkManager.", this);
+                Debug.LogError("Hatch completed with no FoldService beside the NetworkManager.", this);
                 return;
             }
 
-            extraction.ServerExtract(raider, ExtractionRoute.Hatch);
+            fold.ServerExtract(raider, ExtractionRoute.Hatch);
         }
 
         private void ClearChannel()

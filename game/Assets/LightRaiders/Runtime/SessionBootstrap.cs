@@ -14,23 +14,6 @@ namespace LightRaiders
         private NetworkManager _networkManager;
         private bool _subscribedToServerState;
 
-        /// <summary>
-        /// True when running inside an MPPM virtual-player clone. Mirrors FishNet
-        /// CloneChecker's MPPM detection (clone projects live under Library/VP/).
-        /// Builds always take the host-capable path.
-        /// </summary>
-        private static bool IsMppmVirtualPlayer
-        {
-            get
-            {
-#if UNITY_EDITOR
-                return Application.dataPath.ToLowerInvariant().Contains("library/vp/");
-#else
-                return false;
-#endif
-            }
-        }
-
         private void Start()
         {
             _networkManager = GetComponent<NetworkManager>();
@@ -39,7 +22,7 @@ namespace LightRaiders
             if (_networkManager == null || !_networkManager.Initialized)
                 return;
 
-            if (IsMppmVirtualPlayer)
+            if (VirtualPlayer.Name.Length > 0)
             {
                 _networkManager.ClientManager.StartConnection();
                 return;

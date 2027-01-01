@@ -156,22 +156,19 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheCount_IsShownOnExtraction()
+        public IEnumerator ThoseBroughtHome_AreListedAfterAnExtraction()
         {
             NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
             Player player = new Player();
             yield return AddPlayer(server, 1, player);
-            GameObject screen = new GameObject("TestExtractionClient");
-            _sceneObjects.Add(screen);
-            ExtractionClient extraction = screen.AddComponent<ExtractionClient>();
-            extraction.SetNetworkManager(player.Client);
+            FoldClient fold = NetworkSessionHarness.AddFold(player.Client);
             player.Inventory.ServerAdd(new ItemStack(ItemId.PowerRemnant));
             player.Inventory.ServerAdd(new ItemStack(ItemId.ThroneRemnant));
 
-            ExtractionService.Of(server).ServerExtract(player.Server, ExtractionRoute.Exfil);
+            FoldService.Of(server).ServerExtract(player.Server, ExtractionRoute.Exfil);
 
-            yield return _harness.WaitUntil(() => extraction.IsExtracted, "No Extracted notice.");
-            Assert.That(extraction.LastRemnants, Is.EqualTo(2));
+            yield return _harness.WaitUntil(() => fold.LastRaid != null, "The client never heard of the extraction.");
+            Assert.That(FoldText.Of(fold.LastRaid.Value), Does.Contain("1 Power Remnant, 1 Throne Remnant"));
         }
 
         [UnityTest]

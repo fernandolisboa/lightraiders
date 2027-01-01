@@ -104,7 +104,7 @@ namespace LightRaiders.Tests
             NetworkManager clientA = _harness.CreateNetworkManager(withSpawner: false);
             clientA.ClientManager.StartConnection();
             yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "Client A never saw its owned Raider.");
-            // B connects second so PlayerSpawner's round-robin puts it on spawn B.
+            // B connects second so the harness's round-robin puts it on spawn B.
             NetworkManager clientB = _harness.CreateNetworkManager(withSpawner: false);
             clientB.ClientManager.StartConnection();
             yield return _harness.WaitUntil(

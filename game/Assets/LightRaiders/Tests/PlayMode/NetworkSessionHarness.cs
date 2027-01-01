@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using FishNet.Component.Spawning;
 using FishNet.Managing;
 using FishNet.Managing.Object;
 using FishNet.Object;
@@ -40,6 +40,7 @@ namespace LightRaiders.Tests
 
         private readonly ushort _port;
         private readonly List<NetworkManager> _createdManagers = new List<NetworkManager>();
+        private readonly string _profileFolder = Path.Combine(Application.temporaryCachePath, "TestProfiles", Guid.NewGuid().ToString("N"));
 
         public NetworkSessionHarness()
         {
@@ -47,7 +48,21 @@ namespace LightRaiders.Tests
             _nextPort++;
         }
 
-        public NetworkManager CreateNetworkManager(bool withSpawner, Transform[] spawns = null)
+        /// <summary>
+        /// What a Raider carries who is spawned on connect: the free kit, and some of what a raid offers. Its ammo fits
+        /// both guns, and the Safe Pocket keeps the carried slots free.
+        /// </summary>
+        public static IReadOnlyList<ItemStack> TestLoadout { get; } = CreateTestLoadout();
+
+        /// <summary>The profiles of the server, as they are on disk.</summary>
+        public FileProfileStore Profiles => new FileProfileStore(_profileFolder);
+
+        /// <param name="withSpawner">Whether it can spawn Raiders: a server.</param>
+        /// <param name="spawnOnConnect">
+        /// Whether every client gets a Raider with <see cref="TestLoadout"/> as soon as it connects, which leaves the
+        /// Fold (#92) out of tests about something else. No raid is on record for it.
+        /// </param>
+        public NetworkManager CreateNetworkManager(bool withSpawner, Transform[] spawns = null, bool spawnOnConnect = true)
         {
             /* Resolve the Raider prefab BEFORE creating any GameObject: failing
              * afterwards would leak an inactive manager object that teardown
@@ -98,15 +113,6 @@ namespace LightRaiders.Tests
 
             if (withSpawner)
             {
-                PlayerSpawner spawner = go.AddComponent<PlayerSpawner>();
-                spawner.SetPlayerPrefab(raiderPrefab);
-                if (spawns != null)
-                    spawner.Spawns = spawns;
-
-                /* A RaiderRespawner alongside the PlayerSpawner so a Raider driven to
-                 * zero Health drops a loot bag and respawns (owned by the same
-                 * connection). It is idle unless a Raider dies, so every withSpawner
-                 * test carries it harmlessly; only the death tests exercise it. */
                 RaiderRespawner respawner = go.AddComponent<RaiderRespawner>();
                 respawner.SetNetworkManager(networkManager);
                 respawner.SetRaiderPrefab(raiderPrefab);
@@ -116,6 +122,10 @@ namespace LightRaiders.Tests
 #endif
             }
 
+            // Before activation: a server that starts without it would use this computer's real profiles.
+            FoldService fold = go.AddComponent<FoldService>();
+            fold.SetStore(Profiles);
+
             go.SetActive(true);
 
             /* Layer scoping (ADR-0008) lives beside every NetworkManager, as in the
@@ -123,13 +133,48 @@ namespace LightRaiders.Tests
              * initialized ServerManager; harmless on client-only managers. */
             LayerService layerService = go.AddComponent<LayerService>();
             layerService.SetNetworkManager(networkManager);
-            /* Extraction (#38/#39) likewise: server path on every manager, idle
-             * unless an Exfil departs or a Hatch completes. */
-            go.AddComponent<ExtractionService>().SetNetworkManager(networkManager);
+            fold.SetNetworkManager(networkManager);
             go.AddComponent<RaidService>().SetNetworkManager(networkManager);
+            if (withSpawner && spawnOnConnect)
+                SpawnOnConnect(networkManager, raiderPrefab, spawns);
 
             _createdManagers.Add(networkManager);
             return networkManager;
+        }
+
+        /// <summary>Spawn points are taken in the order of connecting.</summary>
+        private static void SpawnOnConnect(NetworkManager server, NetworkObject raiderPrefab, Transform[] spawns)
+        {
+            int next = 0;
+            server.SceneManager.OnClientLoadedStartScenes += (connection, asServer) =>
+            {
+                if (!asServer)
+                    return;
+
+                Transform spawn = spawns != null && spawns.Length > 0 ? spawns[next++ % spawns.Length] : raiderPrefab.transform;
+                NetworkObject raider = server.GetPooledInstantiated(raiderPrefab, spawn.position, spawn.rotation, true);
+                raider.GetComponent<RaiderInventory>().ServerInitLoadout(TestLoadout);
+                server.ServerManager.Spawn(raider, connection);
+            };
+        }
+
+        private static ItemStack[] CreateTestLoadout()
+        {
+            ItemStack[] slots = Loadouts.FreeKit.ToArray();
+            slots[InventorySlots.FirstWeapon + 1] = new ItemStack(ItemId.Smg, rounds: ItemCatalog.Get(ItemId.Smg).Magazine);
+            slots[InventorySlots.FirstCarried + 2] = new ItemStack(ItemId.ShieldCell, 3);
+            slots[InventorySlots.FirstSafePocket] = new ItemStack(ItemId.Bandage, 2);
+            slots[InventorySlots.FirstSafePocket + 1] = new ItemStack(ItemId.HatchKey);
+            return slots;
+        }
+
+        /// <summary>A client's side of the Fold, for this player or else a new one.</summary>
+        public static FoldClient AddFold(NetworkManager client, Guid? playerId = null)
+        {
+            FoldClient fold = client.gameObject.AddComponent<FoldClient>();
+            fold.SetPlayerId(playerId ?? Guid.NewGuid());
+            fold.SetNetworkManager(client);
+            return fold;
         }
 
         public IEnumerator WaitUntil(Func<bool> condition, string failureMessage, float timeoutSeconds = 10f)
@@ -380,6 +425,8 @@ namespace LightRaiders.Tests
             _createdManagers.Clear();
             yield return null;
             yield return null;
+            if (Directory.Exists(_profileFolder))
+                Directory.Delete(_profileFolder, recursive: true);
         }
     }
 }
