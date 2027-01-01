@@ -64,7 +64,17 @@ namespace LightRaiders.Tests
 
             Assert.That(dropped, Is.Not.Null);
             Assert.That(dropped, Is.EqualTo(remnant.GetComponent<NetworkObject>()));
-            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponent<RaiderRemnants>(), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponent<RaiderInventory>(), Is.Not.Null);
+        }
+
+        [Test]
+        public void Raider_StartsItsHealthBeforeTheInventoryThatSizesItsShield()
+        {
+            NetworkBehaviour[] startOrder = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponents<NetworkBehaviour>();
+
+            Assert.That(
+                System.Array.FindIndex(startOrder, behaviour => behaviour is Health),
+                Is.LessThan(System.Array.FindIndex(startOrder, behaviour => behaviour is RaiderInventory)));
         }
 
         [Test]

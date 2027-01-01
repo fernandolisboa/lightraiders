@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -12,7 +13,7 @@ using UnityEditor;
 namespace LightRaiders.Tests
 {
     /// <summary>
-    /// PlayMode tests for Hatches and the Hatch Key placeholder (#39). One Hatch
+    /// PlayMode tests for Hatches and the Hatch Key (#39). One Hatch
     /// on the Surface; spawn A stands on it, spawn B 4 m away (outside reach) as
     /// a second observer. Covers: no key → no channel; damage mid-channel →
     /// cancelled, key kept; uninterrupted channel → key consumed and extracted.
@@ -107,10 +108,7 @@ namespace LightRaiders.Tests
             NetworkObject raiderA = NetworkSessionHarness.FindOwnedRaider(clientA);
             int raiderAId = raiderA.ObjectId;
             NetworkObject raiderAOnServer = NetworkSessionHarness.FindOnView(server.ServerManager.Objects.Spawned, raiderAId);
-            HatchKeys keysOnServer = raiderAOnServer.GetComponent<HatchKeys>();
-            Assert.That(keysOnServer.Count, Is.EqualTo(HatchKeys.StartingKeys), "A Raider must insert with one key.");
-            yield return _harness.WaitUntil(() => raiderA.GetComponent<HatchKeys>().Count == HatchKeys.StartingKeys,
-                "The key count never replicated to the owner.");
+            RaiderInventory inventory = raiderAOnServer.GetComponent<RaiderInventory>();
 
             ScriptedRaiderIntentProvider scriptedA = new ScriptedRaiderIntentProvider();
             raiderA.GetComponent<RaiderMovement>().SetIntentProvider(scriptedA);
@@ -118,7 +116,7 @@ namespace LightRaiders.Tests
             yield return _harness.SettleServerRaider(raiderAOnServer);
 
             // 1) Without a key, interacting starts nothing (tick-gated negative control).
-            keysOnServer.ServerSetCount(0);
+            inventory.ServerLoad(NetworkSessionHarness.Carrying());
             scriptedA.Intent = new RaiderIntent { Interact = true };
             yield return _harness.WaitForServerTicks(server, 20);
             Assert.That(hatchOnServer.IsChannelling, Is.False, "A Raider without a key started a channel.");
@@ -126,7 +124,7 @@ namespace LightRaiders.Tests
             yield return _harness.WaitForServerTicks(server, 5);
 
             // 2) With a key, a press starts the channel; B observes it.
-            keysOnServer.ServerSetCount(1);
+            inventory.ServerLoad(NetworkSessionHarness.Carrying(new ItemStack(ItemId.HatchKey)));
             scriptedA.Intent = new RaiderIntent { Interact = true };
             yield return _harness.WaitUntil(() => hatchOnServer.IsChannelling && hatchOnServer.ChannellerId == raiderAId, "A's press never started a channel.");
             scriptedA.Intent = new RaiderIntent();
@@ -137,7 +135,7 @@ namespace LightRaiders.Tests
             Assert.That(hatchOnServer.IsChannelling, "The channel ended early on its own.");
             raiderAOnServer.GetComponent<Health>().ApplyDamageOnServer(1);
             yield return _harness.WaitUntil(() => !hatchOnServer.IsChannelling, "Damage did not cancel the channel.");
-            Assert.That(keysOnServer.Count, Is.EqualTo(1), "A cancelled channel consumed the key.");
+            Assert.That(inventory.CountOf(ItemId.HatchKey), Is.EqualTo(1), "A cancelled channel consumed the key.");
             Assert.That(raiderAOnServer.IsSpawned, "A cancelled channel extracted the Raider.");
 
             // 3) An uninterrupted channel consumes the key and extracts A.

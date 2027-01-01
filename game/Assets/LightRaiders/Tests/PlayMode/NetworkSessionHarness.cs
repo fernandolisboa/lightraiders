@@ -6,6 +6,7 @@ using FishNet.Managing;
 using FishNet.Managing.Object;
 using FishNet.Object;
 using FishNet.Transporting.Tugboat;
+using LightRaiders.Core;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
@@ -290,6 +291,15 @@ namespace LightRaiders.Tests
             }
 
             return null;
+        }
+
+        /// <summary>A loadout for RaiderInventory.ServerLoad: a tier 1 Shield, and these from the first carried slot on.</summary>
+        public static ItemStack[] Carrying(params ItemStack[] carried)
+        {
+            ItemStack[] slots = new ItemStack[InventorySlots.Count];
+            slots[InventorySlots.Shield] = new ItemStack(ItemId.ShieldTier1);
+            carried.CopyTo(slots, InventorySlots.FirstCarried);
+            return slots;
         }
 
         public static float PlanarDistance(Vector3 a, Vector3 b)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -91,8 +92,7 @@ namespace LightRaiders
                 return false;
             if (PlanarDistance(raider.transform.position) > UseRadius)
                 return false;
-            HatchKeys keys = raider.GetComponent<HatchKeys>();
-            if (keys == null || keys.Count <= 0)
+            if (!raider.TryGetComponent(out RaiderInventory inventory) || inventory.CountOf(ItemId.HatchKey) == 0)
                 return false;
 
             _channeller = raider;
@@ -130,12 +130,11 @@ namespace LightRaiders
             if (base.TimeManager.Tick < _channelEndTick.Value)
                 return;
 
-            HatchKeys keys = raider.GetComponent<HatchKeys>();
             ClearChannel();
-            if (keys == null || !keys.ServerTryConsume())
+            if (!raider.TryGetComponent(out RaiderInventory inventory) || !inventory.ServerTryUse(ItemId.HatchKey))
                 return;
 
-            ServerChannelCompleted?.Invoke(raider, keys.Count);
+            ServerChannelCompleted?.Invoke(raider, inventory.CountOf(ItemId.HatchKey));
 
             ExtractionService extraction = ExtractionService.Of(base.NetworkManager);
             if (extraction == null)

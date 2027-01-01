@@ -49,15 +49,10 @@ namespace LightRaiders.Editor
              * after a delay. Server-only; harmless on a Raider that never dies. */
             root.AddComponent<RaiderDeathHandler>();
 
-            /* Hatch Key placeholder (#39, PRD #31 Q6): one free key per Raider per
-             * raid, a replicated count until the Phase 4 inventory. */
-            root.AddComponent<HatchKeys>();
-
-            // Shield Cell placeholder (#53): four per Raider until the Phase 4 inventory.
-            root.AddComponent<ShieldCells>();
-
-            // Choir Remnants carried (#64).
-            root.AddComponent<RaiderRemnants>();
+            /* After Health: the inventory (#87) sets the size of the Shield once
+             * Health has set up its bars, and components start in this order. */
+            root.AddComponent<RaiderInventory>();
+            root.AddComponent<RaiderItemUse>();
 
             /* Smoothed graphical child (#32): under CSP the root moves only on ticks
              * (30Hz) and reconcile writes it directly, so anything rendered straight

@@ -1,5 +1,6 @@
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -35,6 +36,21 @@ namespace LightRaiders
 
         /// <summary>The locally owned Raider, or null. Re-acquired after death/respawn.</summary>
         public NetworkObject OwnedRaider => _owned;
+
+        /// <summary>The items a Raider uses in the raid, and its Remnants. Empty without a Raider.</summary>
+        public string ItemsText
+        {
+            get
+            {
+                if (_owned == null)
+                    return string.Empty;
+                RaiderInventory inventory = _owned.GetComponent<RaiderInventory>();
+                return "Shield Cells: " + inventory.CountOf(ItemId.ShieldCell) + " (Q)"
+                    + " | Bandages: " + inventory.CountOf(ItemId.Bandage) + ", Medkits: " + inventory.CountOf(ItemId.Medkit) + " (F)"
+                    + " | Hatch Keys: " + inventory.CountOf(ItemId.HatchKey)
+                    + " | Choir Remnants: " + inventory.CountOf(LootFamily.ChoirRemnants);
+            }
+        }
 
         private void Update()
         {
@@ -104,33 +120,29 @@ namespace LightRaiders
                 y += 22f;
             }
 
-            // Hatch (#39): keys held, and the channel progress or a prompt at a nearby Hatch.
-            HatchKeys keys = _owned.GetComponent<HatchKeys>();
-            int keyCount = keys != null ? keys.Count : 0;
+            // Hatch (#39): the channel progress or a prompt at a nearby Hatch.
             Hatch hatch = Hatch.FindNearest(_owned.transform.position, _networkManager, HatchHudRadius);
-            string hatchLine = "Hatch keys: " + keyCount;
-            if (hatch != null && hatch.IsChannelling && hatch.ChannellerId == _owned.ObjectId)
-                hatchLine = "Hatch: opening " + Mathf.RoundToInt(hatch.ChannelProgress * 100f) + "% (stay close, don't get hit)";
-            else if (hatch != null)
-                hatchLine += keyCount > 0 ? " - Hatch nearby (E to open)" : " - Hatch nearby (needs a key)";
-            GUI.Label(new Rect(10f, y, 500f, 22f), hatchLine);
-            y += 22f;
-
-            // Shield Cells (#53): count, and progress while one is in use.
-            ShieldCells cells = _owned.GetComponent<ShieldCells>();
-            if (cells != null)
+            if (hatch != null)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), cells.IsUsing
-                    ? "Shield Cell: " + Mathf.RoundToInt(cells.UseProgress * 100f) + "% (can't fire)"
-                    : "Shield Cells: " + cells.Count + " (Q)");
+                string hatchLine;
+                if (hatch.IsChannelling && hatch.ChannellerId == _owned.ObjectId)
+                    hatchLine = "Hatch: opening " + Mathf.RoundToInt(hatch.ChannelProgress * 100f) + "% (stay close, don't get hit)";
+                else
+                    hatchLine = _owned.GetComponent<RaiderInventory>().CountOf(ItemId.HatchKey) > 0
+                        ? "Hatch nearby (E to open)"
+                        : "Hatch nearby (needs a Hatch Key)";
+                GUI.Label(new Rect(10f, y, 500f, 22f), hatchLine);
                 y += 22f;
             }
 
-            // Choir Remnants (#64) carried.
-            RaiderRemnants remnants = _owned.GetComponent<RaiderRemnants>();
-            if (remnants != null)
+            GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
+            y += 22f;
+
+            RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
+            if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 400f, 22f), "Choir Remnants: " + remnants.Count);
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + (use.Item == ItemId.ShieldCell ? "Shield Cell" : use.Item.ToString())
+                    + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }
 

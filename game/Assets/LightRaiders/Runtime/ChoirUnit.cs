@@ -218,6 +218,7 @@ namespace LightRaiders
         private void DropRemnant()
         {
             NetworkObject remnant = base.NetworkManager.GetPooledInstantiated(_remnantPrefab, transform.position, Quaternion.identity, true);
+            remnant.GetComponent<ChoirRemnant>().ServerInit(RemnantRules.ItemOf(_rank));
             LayerMember.StampBeforeSpawn(remnant, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(remnant);
         }

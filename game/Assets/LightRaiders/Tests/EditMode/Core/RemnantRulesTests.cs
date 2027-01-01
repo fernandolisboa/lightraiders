@@ -25,6 +25,16 @@ namespace LightRaiders.Tests
             Assert.That(drops, Is.InRange(900, 1100));
         }
 
+        [TestCase(ChoirRank.Chorister, ItemId.ChoristerRemnant)]
+        [TestCase(ChoirRank.Power, ItemId.PowerRemnant)]
+        [TestCase(ChoirRank.Herald, ItemId.HeraldRemnant)]
+        [TestCase(ChoirRank.Dominion, ItemId.DominionRemnant)]
+        [TestCase(ChoirRank.Throne, ItemId.ThroneRemnant)]
+        public void EveryRank_LeavesItsOwnRemnant(ChoirRank rank, ItemId item)
+        {
+            Assert.That(RemnantRules.ItemOf(rank), Is.EqualTo(item));
+        }
+
         [Test]
         public void TheNearestRaiderInReach_Collects()
         {

@@ -11,7 +11,7 @@ namespace LightRaiders
     /// mutates the bars, through ApplyDamageOnServer; clients read the replicated
     /// SyncVar values. Shield fully depletes before Health, and neither bar
     /// self-regenerates: the Shield rises only through a Shield Cell
-    /// (ServerRefillShield) and Health never does. Death is signalled, not enacted: the owner of
+    /// (ServerRefillShield) and Health only through healing items (ServerHeal). Death is signalled, not enacted: the owner of
     /// the damageable decides what zero Health means (a target respawns, a Raider
     /// drops a loot bag in #18).
     /// </summary>
@@ -34,11 +34,13 @@ namespace LightRaiders
          * initialised with new() (the code generator wires the rest). */
         private readonly SyncVar<int> _shield = new();
         private readonly SyncVar<int> _health = new();
+        /// <summary>The size of a Raider's Shield, from what it wears; -1 where the prefab's own stands.</summary>
+        private readonly SyncVar<int> _wornMaxShield = new(-1);
 
         private IDamageFilter _filter;
 
         public Side Side => _side;
-        public int MaxShield => _maxShield;
+        public int MaxShield => _wornMaxShield.Value >= 0 ? _wornMaxShield.Value : _maxShield;
         public int MaxHealth => _maxHealth;
         public int Shield => _shield.Value;
         public int CurrentHealth => _health.Value;
@@ -75,6 +77,22 @@ namespace LightRaiders
         {
             if (IsServerInitialized && IsAlive)
                 _shield.Value = MaxShield;
+        }
+
+        /// <summary>Server: changes the size of the Shield. What no longer fits is lost; a bigger one does not fill itself.</summary>
+        public void ServerSetMaxShield(int maxShield)
+        {
+            if (!IsServerInitialized)
+                return;
+            _wornMaxShield.Value = Mathf.Max(0, maxShield);
+            _shield.Value = Mathf.Min(_shield.Value, MaxShield);
+        }
+
+        /// <summary>Server: gives a living target Health back, never past the maximum; the Shield is untouched.</summary>
+        public void ServerHeal(int amount)
+        {
+            if (IsServerInitialized && IsAlive && amount > 0)
+                _health.Value = Mathf.Min(MaxHealth, _health.Value + amount);
         }
 
         /// <summary>

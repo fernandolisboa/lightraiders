@@ -36,7 +36,7 @@ namespace LightRaiders
          * rapid re-fire is blocked. (uint wrap at 30Hz = ~4.5 years of uptime.) */
         private uint _nextAllowedFireTick;
         private uint _cooldownTicks;
-        private ShieldCells _shieldCells;
+        private RaiderItemUse _itemUse;
 
         /// <summary>Server only: the tick of the latest shot, 0 before any. The Choir hears it.</summary>
         public uint LastShotTick { get; private set; }
@@ -48,7 +48,7 @@ namespace LightRaiders
         public override void OnStartServer()
         {
             _cooldownTicks = CooldownTicks(base.TimeManager);
-            _shieldCells = GetComponent<ShieldCells>();
+            _itemUse = GetComponent<RaiderItemUse>();
         }
 
         /// <summary>
@@ -61,8 +61,8 @@ namespace LightRaiders
             if (!IsServerInitialized || !firePressed)
                 return;
 
-            // Hands are busy while a Shield Cell is in use (#53).
-            if (_shieldCells != null && _shieldCells.IsUsing)
+            // Hands are busy while an item is in use (#53).
+            if (_itemUse != null && _itemUse.IsUsing)
                 return;
 
             uint tick = base.TimeManager.Tick;

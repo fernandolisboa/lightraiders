@@ -76,7 +76,7 @@ namespace LightRaiders
             /* Fill straight from the replicated SyncVars. When there is no bound
              * Health (no owned Raider, or a Raider without Health this slice) both
              * bars read empty rather than throwing. */
-            ShieldFill = _health != null ? Mathf.Clamp01((float)_health.Shield / _health.MaxShield) : 0f;
+            ShieldFill = _health != null && _health.MaxShield > 0 ? Mathf.Clamp01((float)_health.Shield / _health.MaxShield) : 0f;
             HealthFill = _health != null ? Mathf.Clamp01((float)_health.CurrentHealth / _health.MaxHealth) : 0f;
 
             if (_shieldBar != null)

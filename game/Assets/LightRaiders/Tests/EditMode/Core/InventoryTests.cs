@@ -568,6 +568,38 @@ namespace LightRaiders.Tests
             Assert.That(inventory, Is.Null);
         }
 
+        [Test]
+        public void HasRoomFor_AgreesWithAdd()
+        {
+            Inventory full = With(Rings(First, 6));
+            Inventory oneShort = With(Rings(First, 5, (First + 5, Of(ItemId.PowerRemnant, 4))));
+
+            Assert.That(full.HasRoomFor(Of(ItemId.PowerRemnant)), Is.False);
+            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant)), Is.True);
+            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant, 2)), Is.False);
+            Assert.That(oneShort.HasRoomFor(Of(ItemId.HeraldRemnant)), Is.False);
+            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant, isFree: true)), Is.False);
+            Assert.That(new Inventory().HasRoomFor(Of(ItemId.PowerRemnant, 30)), Is.True);
+            Assert.That(new Inventory().HasRoomFor(Of(ItemId.PowerRemnant, 31)), Is.False);
+        }
+
+        [Test]
+        public void HasRoomFor_IgnoresTheSafePocket()
+        {
+            Assert.That(With(Rings(First, 6, (Pocket, Of(ItemId.Bandage)))).HasRoomFor(Of(ItemId.Bandage)), Is.False);
+        }
+
+        [Test]
+        public void CountOfAFamily_CoversEverythingCarried_AndAnEmptyCopyHoldsNothing()
+        {
+            Inventory inventory = With(
+                (Pocket, Of(ItemId.ThroneRemnant)), (First, Of(ItemId.PowerRemnant, 3)), (First + 1, Of(ItemId.Scrap, 5)));
+
+            Assert.That(Inventory.CountOf(inventory.Slots, LootFamily.ChoirRemnants), Is.EqualTo(4));
+            Assert.That(Inventory.CountOf(new ItemStack[0], LootFamily.ChoirRemnants), Is.EqualTo(0));
+            Assert.That(Inventory.CountOf(new ItemStack[0], ItemId.Scrap), Is.EqualTo(0));
+        }
+
         private static IEnumerable<ItemStack> InvalidContents => InvalidStacks.Where(stack => !stack.IsEmpty);
 
         [TestCaseSource(nameof(InvalidContents))]

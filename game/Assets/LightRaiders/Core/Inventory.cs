@@ -38,16 +38,41 @@ namespace LightRaiders.Core
         public int CarriedSlots => CarriedSlotsWith(_slots[InventorySlots.Backpack]);
 
         /// <summary>How many are carried or in the Safe Pocket. What is worn does not count.</summary>
-        public int CountOf(ItemId id)
+        public int CountOf(ItemId id) => CountOf(_slots, id);
+
+        /// <summary>The same count over a copy of the slots, which may be empty.</summary>
+        public static int CountOf(IReadOnlyList<ItemStack> slots, ItemId id)
         {
             int count = 0;
-            for (int i = InventorySlots.FirstSafePocket; i < InventorySlots.Count; i++)
+            for (int i = InventorySlots.FirstSafePocket; i < slots.Count; i++)
             {
-                if (_slots[i].Id == id)
-                    count += _slots[i].Count;
+                if (slots[i].Id == id)
+                    count += slots[i].Count;
             }
 
             return count;
+        }
+
+        /// <summary>How many items of a family are carried or in the Safe Pocket, over a copy of the slots.</summary>
+        public static int CountOf(IReadOnlyList<ItemStack> slots, LootFamily family)
+        {
+            int count = 0;
+            for (int i = InventorySlots.FirstSafePocket; i < slots.Count; i++)
+            {
+                if (ItemCatalog.TryGet(slots[i].Id, out ItemDefinition item) && item.Family == family)
+                    count += slots[i].Count;
+            }
+
+            return count;
+        }
+
+        /// <summary>Whether <see cref="Add"/> would take the whole stack.</summary>
+        public bool HasRoomFor(ItemStack stack)
+        {
+            if (!StackRules.IsValid(stack))
+                throw new ArgumentException($"Not an item: {stack}", nameof(stack));
+
+            return StackRules.Room(_slots, InventorySlots.FirstCarried, CarriedSlots, stack) >= stack.Count;
         }
 
         /// <summary>Picks up into the carried slots, never wearing or pocketing. Returns what did not fit.</summary>

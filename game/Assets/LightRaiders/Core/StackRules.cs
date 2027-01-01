@@ -18,6 +18,22 @@ namespace LightRaiders.Core
         public static bool Stacks(ItemStack a, ItemStack b) =>
             a.Id == b.Id && a.IsFree == b.IsFree && ItemCatalog.TryGet(a.Id, out ItemDefinition item) && item.StackSize > 1;
 
+        /// <summary>How many of an item a range of slots can still take.</summary>
+        internal static int Room(IReadOnlyList<ItemStack> slots, int first, int count, ItemStack added)
+        {
+            int stackSize = ItemCatalog.Get(added.Id).StackSize;
+            int room = 0;
+            for (int i = first; i < first + count; i++)
+            {
+                if (slots[i].IsEmpty)
+                    room += stackSize;
+                else if (Stacks(slots[i], added))
+                    room += stackSize - slots[i].Count;
+            }
+
+            return room;
+        }
+
         internal static bool FitsOneSlot(ItemStack stack) => stack.Count <= ItemCatalog.Get(stack.Id).StackSize;
 
         /// <summary>

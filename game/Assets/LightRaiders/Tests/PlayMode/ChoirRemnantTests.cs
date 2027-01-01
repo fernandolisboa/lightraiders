@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -14,7 +15,7 @@ namespace LightRaiders.Tests
 {
     /// <summary>
     /// PlayMode tests for Choir Remnants (#64). Who drops one and who collects it is decided and tested in the
-    /// core (RemnantRulesTests); these cover the drop, the Layer, the replicated count and the extraction notice.
+    /// core (RemnantRulesTests); these cover the drop, the Layer, the inventory and the extraction notice.
     /// </summary>
     [TestFixture]
     public class ChoirRemnantTests
@@ -59,6 +60,7 @@ namespace LightRaiders.Tests
             power.GetComponent<Health>().ApplyDamageOnServer(power.GetComponent<Health>().MaxHealth);
 
             ChoirRemnant remnant = Remnants(server.ServerManager.Objects.Spawned).Single();
+            Assert.That(remnant.Item, Is.EqualTo(ItemId.PowerRemnant));
             Assert.That(LayerMember.ServerLayerOf(remnant), Is.EqualTo(OtherLayer));
             Assert.That(NetworkSessionHarness.PlanarDistance(remnant.transform.position, position), Is.LessThan(0.01f));
             yield return _harness.WaitForServerTicks(server, 10);
@@ -78,20 +80,21 @@ namespace LightRaiders.Tests
             Player observer = new Player();
             yield return AddPlayer(server, 2, observer);
 
-            Spawn(server, RemnantPrefabPath, new Vector3(3f, 0f, 0f), LayerMember.Surface);
+            SpawnRemnant(server, new Vector3(3f, 0f, 0f), LayerMember.Surface, ItemId.HeraldRemnant);
             yield return _harness.WaitUntil(
                 () => Remnants(observer.Client.ClientManager.Objects.Spawned).Count == 1, "The Remnant never replicated.");
-            Assert.That(walker.Remnants.Count, Is.EqualTo(0));
+            Assert.That(walker.Remnants, Is.EqualTo(0));
 
             walker.Scripted.Intent = new RaiderIntent { Move = new Vector2(1f, 0f), AimPoint = new Vector3(30f, 0f, 0f) };
 
             yield return _harness.WaitUntil(
-                () => walker.Owned.GetComponent<RaiderRemnants>().Count == 1, "The count never reached its owner.");
+                () => walker.Owned.GetComponent<RaiderInventory>().CountOf(ItemId.HeraldRemnant) == 1, "The item never reached its owner.");
             yield return _harness.WaitUntil(
                 () => Remnants(observer.Client.ClientManager.Objects.Spawned).Count == 0
                     && Remnants(walker.Client.ClientManager.Objects.Spawned).Count == 0,
                 "The Remnant stayed on a client.");
-            Assert.That(observer.Remnants.Count, Is.EqualTo(0));
+            Assert.That(walker.Remnants, Is.EqualTo(1));
+            Assert.That(observer.Remnants, Is.EqualTo(0));
         }
 
         [UnityTest]
@@ -103,12 +106,12 @@ namespace LightRaiders.Tests
             Player second = new Player();
             yield return AddPlayer(server, 2, second);
 
-            Spawn(server, RemnantPrefabPath, Vector3.zero, LayerMember.Surface);
+            SpawnRemnant(server, Vector3.zero, LayerMember.Surface);
             yield return _harness.WaitUntil(
                 () => Remnants(server.ServerManager.Objects.Spawned).Count == 0, "Nobody collected it.");
             yield return _harness.WaitForServerTicks(server, 5);
 
-            Assert.That(first.Remnants.Count + second.Remnants.Count, Is.EqualTo(1));
+            Assert.That(first.Remnants + second.Remnants, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -118,13 +121,37 @@ namespace LightRaiders.Tests
             Player player = new Player();
             yield return AddPlayer(server, 1, player);
 
-            Spawn(server, RemnantPrefabPath, Vector3.zero, OtherLayer);
+            SpawnRemnant(server, Vector3.zero, OtherLayer);
             yield return _harness.WaitForServerTicks(server, 10);
-            Assert.That(player.Remnants.Count, Is.EqualTo(0));
+            Assert.That(player.Remnants, Is.EqualTo(0));
 
             // Positive control: the Layer was the only thing in the way.
             server.GetComponent<LayerService>().ServerMove(player.Server, OtherLayer);
-            yield return _harness.WaitUntil(() => player.Remnants.Count == 1, "Never collected in its own Layer.");
+            yield return _harness.WaitUntil(() => player.Remnants == 1, "Never collected in its own Layer.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithNoRoom_ItStaysOnTheGround_UntilSomeoneHasRoom()
+        {
+            NetworkManager server = StartServer(new Vector3(-0.3f, 1f, 0f), new Vector3(0.9f, 1f, 0f));
+            Player nearest = new Player();
+            yield return AddPlayer(server, 1, nearest);
+            Player other = new Player();
+            yield return AddPlayer(server, 2, other);
+            ItemStack[] full = NetworkSessionHarness.Carrying(
+                Enumerable.Repeat(new ItemStack(ItemId.GoldRing), InventorySlots.BaseCarried).ToArray());
+            nearest.Inventory.ServerLoad(full);
+            other.Inventory.ServerLoad(full);
+
+            SpawnRemnant(server, Vector3.zero, LayerMember.Surface);
+            yield return _harness.WaitForServerTicks(server, 10);
+            Assert.That(Remnants(server.ServerManager.Objects.Spawned).Count, Is.EqualTo(1), "It vanished.");
+            Assert.That(nearest.Inventory.Slots, Is.EqualTo(full));
+
+            other.Inventory.ServerLoad(NetworkSessionHarness.Carrying());
+            yield return _harness.WaitUntil(() => other.Remnants == 1, "A Raider without room kept it from another.");
+            Assert.That(Remnants(server.ServerManager.Objects.Spawned), Is.Empty);
+            Assert.That(nearest.Inventory.Slots, Is.EqualTo(full));
         }
 
         [UnityTest]
@@ -137,8 +164,8 @@ namespace LightRaiders.Tests
             _sceneObjects.Add(screen);
             ExtractionClient extraction = screen.AddComponent<ExtractionClient>();
             extraction.SetNetworkManager(player.Client);
-            player.Remnants.ServerAdd();
-            player.Remnants.ServerAdd();
+            player.Inventory.ServerAdd(new ItemStack(ItemId.PowerRemnant));
+            player.Inventory.ServerAdd(new ItemStack(ItemId.ThroneRemnant));
 
             ExtractionService.Of(server).ServerExtract(player.Server, ExtractionRoute.Exfil);
 
@@ -152,7 +179,7 @@ namespace LightRaiders.Tests
             NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
             Player player = new Player();
             yield return AddPlayer(server, 1, player);
-            player.Remnants.ServerAdd();
+            player.Inventory.ServerAdd(new ItemStack(ItemId.PowerRemnant));
             int deadId = player.Server.ObjectId;
 
             Health health = player.Server.GetComponent<Health>();
@@ -162,7 +189,7 @@ namespace LightRaiders.Tests
                 () => NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned) is NetworkObject fresh
                     && fresh.ObjectId != deadId,
                 "The Raider never respawned.", 15f);
-            Assert.That(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned).GetComponent<RaiderRemnants>().Count, Is.EqualTo(0));
+            Assert.That(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned).GetComponent<RaiderInventory>().CountOf(LootFamily.ChoirRemnants), Is.EqualTo(0));
         }
 
         // ----- helpers -----
@@ -172,7 +199,8 @@ namespace LightRaiders.Tests
             public NetworkManager Client;
             public NetworkObject Owned;
             public NetworkObject Server;
-            public RaiderRemnants Remnants;     // the server's truth
+            public RaiderInventory Inventory;     // the server's truth
+            public int Remnants => Inventory.CountOf(LootFamily.ChoirRemnants);
             public ScriptedRaiderIntentProvider Scripted;
         }
 
@@ -204,7 +232,7 @@ namespace LightRaiders.Tests
                 "The Raider never spawned.");
             player.Owned = NetworkSessionHarness.FindOwnedRaider(player.Client);
             player.Server = NetworkSessionHarness.FindOnView(server.ServerManager.Objects.Spawned, player.Owned.ObjectId);
-            player.Remnants = player.Server.GetComponent<RaiderRemnants>();
+            player.Inventory = player.Server.GetComponent<RaiderInventory>();
             player.Scripted = new ScriptedRaiderIntentProvider();
             player.Owned.GetComponent<RaiderMovement>().SetIntentProvider(player.Scripted);
             yield return _harness.SettleServerRaider(player.Server);
@@ -214,7 +242,10 @@ namespace LightRaiders.Tests
             => spawned.Values.Where(nob => nob != null).Select(nob => nob.GetComponent<ChoirRemnant>())
                 .Where(remnant => remnant != null).ToList();
 
-        private static NetworkObject Spawn(NetworkManager server, string prefabPath, Vector3 position, int layer)
+        private static void SpawnRemnant(NetworkManager server, Vector3 position, int layer, ItemId item = ItemId.PowerRemnant)
+            => Spawn(server, RemnantPrefabPath, position, layer, item);
+
+        private static NetworkObject Spawn(NetworkManager server, string prefabPath, Vector3 position, int layer, ItemId remnant = ItemId.None)
         {
             NetworkObject prefab = null;
 #if UNITY_EDITOR
@@ -224,6 +255,8 @@ namespace LightRaiders.Tests
                 Assert.Fail(prefabPath + " missing - run 'Light Raiders > Generate Session Assets' or the documented -executeMethod first.");
 
             NetworkObject nob = server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
+            if (remnant != ItemId.None)
+                nob.GetComponent<ChoirRemnant>().ServerInit(remnant);
             LayerMember.StampBeforeSpawn(nob, layer);
             server.ServerManager.Spawn(nob);
             return nob;
