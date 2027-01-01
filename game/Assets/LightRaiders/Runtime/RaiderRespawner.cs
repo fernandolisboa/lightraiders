@@ -15,7 +15,8 @@ namespace LightRaiders
     /// OWNED by the same connection, so the player's input authority and per-client
     /// camera reattach to the fresh body. A plain MonoBehaviour wired to a
     /// NetworkManager (RaiderCameraRig mould); it does NOT spawn Raiders on connect
-    /// (PlayerSpawner owns the initial spawn), only in response to death. Server-only
+    /// (PlayerSpawner owns the initial spawn), only in response to death. It also makes the
+    /// bag for what a living Raider drops (#89). Server-only
     /// per ADR-0005; clients receive the bag/despawn/respawn through FishNet.
     /// </summary>
     public sealed class RaiderRespawner : MonoBehaviour

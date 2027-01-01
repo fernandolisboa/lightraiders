@@ -126,7 +126,7 @@ namespace LightRaiders
 
             if (LootHolder.FindInReach(_ownedMovement, holder => holder.HasItems) != null)
             {
-                GUI.Label(new Rect(10f, y, 400f, 22f), "Items on the ground (Tab to open)");
+                GUI.Label(new Rect(10f, y, 400f, 22f), "Items in reach (Tab to open)");
                 y += 22f;
             }
 

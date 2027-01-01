@@ -106,6 +106,9 @@ namespace LightRaiders.Core
             return refusal;
         }
 
+        /// <summary>Removes a whole stack, however many there are.</summary>
+        public Refusal TakeAll(int slot, out ItemStack taken) => Take(slot, Exists(slot) ? _slots[slot].Count : 0, out taken);
+
         /// <summary>
         /// Consumes from the carried slots before the Safe Pocket, free stacks first. All or nothing, and never what
         /// can be worn.

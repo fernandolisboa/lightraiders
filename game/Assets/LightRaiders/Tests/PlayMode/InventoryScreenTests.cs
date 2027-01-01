@@ -6,7 +6,9 @@ using FishNet.Object;
 using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -22,6 +24,9 @@ namespace LightRaiders.Tests
     {
         public enum Ending { Death, Extraction, LayerChange }
 
+        private static readonly Ending[] Endings = { Ending.Death, Ending.Extraction, Ending.LayerChange };
+
+        private const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
         private const string LootBagPrefabPath = "Assets/LightRaiders/Prefabs/LootBag.prefab";
         private const int OtherLayer = 5;
         private const int First = InventorySlots.FirstCarried;
@@ -162,6 +167,69 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
+        public IEnumerator ADroppedItem_StaysInTheLayerOfItsRaider()
+        {
+            yield return Arrange(CloseToA);
+            _server.GetComponent<LayerService>().ServerMove(_a.Server, OtherLayer);
+            yield return _harness.WaitUntil(
+                () => _a.Inventory.GetComponent<LayerMember>().LayerId == OtherLayer, "The owner never saw its new Layer.");
+            _a.Screen.Open();
+
+            _a.Screen.ClickSlot(First);
+            _a.Screen.DropSelected();
+            yield return _harness.WaitUntil(() => _a.Screen.Loot != null, "The Raider never saw its own bag.");
+
+            NetworkObject bag = NetworkSessionHarness.FindLootBag(_server.ServerManager.Objects.Spawned);
+            Assert.That(LayerMember.ServerLayerOf(bag), Is.EqualTo(OtherLayer));
+            yield return _harness.WaitForServerTicks(_server, 10);
+            Assert.That(_b.ViewOf(bag), Is.Null, "Seen from the Surface.");
+        }
+
+        [UnityTest]
+        public IEnumerator OnAHost_AnItemDroppedOnABagThatJustWent_GetsANewBag()
+        {
+            yield return ArrangeHost();
+            RaiderInventory inventory = _a.Inventory;
+            NetworkObject old = SpawnBag(_a.Server.transform.position, LayerMember.Surface, new ItemStack(ItemId.GoldRing));
+            yield return _harness.WaitForServerTicks(_server, 10);
+
+            _server.ServerManager.Despawn(old);
+            inventory.RequestDrop(First, onlyOne: false);
+
+            yield return _harness.WaitUntil(() => inventory.Slots[First].IsEmpty, "The drop was never applied.");
+            yield return _harness.WaitForServerTicks(_server, 10);
+            NetworkObject bag = NetworkSessionHarness.FindLootBag(_server.ServerManager.Objects.Spawned);
+            Assert.That(bag, Is.Not.Null, "The item was lost.");
+            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { Loadouts.Test[First] }));
+        }
+
+        [UnityTest]
+        public IEnumerator TheTiles_ShowTheTrueState_AndClickTheirOwnSlots()
+        {
+            yield return Arrange(CloseToA);
+            yield return Carry(_a, new ItemStack(ItemId.Pistol), new ItemStack(ItemId.Scrap, 3));
+            (ItemTile Tile, Button Button, Text Label)[] tiles = GiveView(_a);
+            _a.Screen.Open();
+            Assert.That(tiles[First].Label.text, Is.EqualTo(ItemText.Of(new ItemStack(ItemId.Pistol))));
+            Assert.That(tiles[InventorySlots.Relic].Label.text, Is.EqualTo("Relic"), "An empty worn slot says what it is for.");
+            Assert.That(tiles[First + InventorySlots.BaseCarried - 1].Tile.gameObject.activeSelf);
+            Assert.That(tiles[First + InventorySlots.BaseCarried].Tile.gameObject.activeSelf, Is.False, "A slot without a backpack for it.");
+
+            tiles[First].Button.onClick.Invoke();
+            tiles[Pocket].Button.onClick.Invoke();
+            yield return _harness.WaitUntil(() => _a.Screen.Message != string.Empty, "The refusal never came back.");
+            yield return null;
+            Assert.That(tiles[First].Label.text, Is.EqualTo(ItemText.Of(new ItemStack(ItemId.Pistol))));
+            Assert.That(tiles[Pocket].Label.text, Is.Empty);
+
+            tiles[First + 1].Button.onClick.Invoke();
+            tiles[Pocket].Button.onClick.Invoke();
+            yield return _harness.WaitUntil(
+                () => tiles[Pocket].Label.text == ItemText.Of(new ItemStack(ItemId.Scrap, 3)) && tiles[First + 1].Label.text == string.Empty,
+                "The tiles never showed the move.");
+        }
+
+        [UnityTest]
         public IEnumerator TwoRaidersTakingTheSameItem_GetOneBetweenThem()
         {
             yield return Arrange(CloseToA);
@@ -213,7 +281,7 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheScreen_Closes_WhenItsOwner([Values(Ending.Death, Ending.Extraction, Ending.LayerChange)] Ending ending)
+        public IEnumerator TheScreen_Closes_WhenItsOwner([ValueSource(nameof(Endings))] Ending ending)
         {
             yield return Arrange(CloseToA);
             _a.Screen.Open();
@@ -292,6 +360,66 @@ namespace LightRaiders.Tests
 
             yield return _harness.SettleServerRaider(player.Server);
             yield return _harness.WaitUntil(() => player.Inventory.Slots.Count == InventorySlots.Count, "The inventory never reached its owner.");
+        }
+
+        /// <summary>One process that serves and plays, as the released game does.</summary>
+        private IEnumerator ArrangeHost()
+        {
+            GameObject spawn = new GameObject("TestSpawn");
+            spawn.transform.position = SpawnA;
+            _sceneObjects.Add(spawn);
+            _server = _harness.CreateNetworkManager(withSpawner: true, spawns: new[] { spawn.transform });
+            _server.ServerManager.StartConnection();
+            yield return _harness.WaitUntil(() => _server.ServerManager.Started, "Server did not start.");
+            _server.ClientManager.StartConnection();
+            yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(_server) != null, "The host never saw its Raider.");
+
+            NetworkObject raider = NetworkSessionHarness.FindOwnedRaider(_server);
+            _a = new Player { Client = _server, Server = raider, Inventory = raider.GetComponent<RaiderInventory>() };
+            raider.GetComponent<RaiderMovement>().SetIntentProvider(_a.Scripted);
+            yield return _harness.SettleServerRaider(raider);
+        }
+
+        /// <summary>Replaces a player's screen with one that draws, and returns the tiles of its slots.</summary>
+        private (ItemTile Tile, Button Button, Text Label)[] GiveView(Player player)
+        {
+            InputActionAsset actions = null;
+#if UNITY_EDITOR
+            actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ActionsPath);
+#endif
+            GameObject root = new GameObject("DrawnInventoryScreen");
+            _sceneObjects.Add(root);
+            // Inactive while configuring: the screen hooks its tiles up in Awake.
+            root.SetActive(false);
+            GameObject view = CreateChild("View", root);
+            GameObject lootView = CreateChild("Loot", view);
+            var tiles = Enumerable.Range(0, InventorySlots.Count).Select(_ => CreateTile(view)).ToArray();
+
+            player.Screen = root.AddComponent<InventoryScreen>();
+            player.Screen.SetNetworkManager(player.Client);
+            player.Screen.SetView(
+                actions, view, tiles.Select(tile => tile.Tile).ToArray(), lootView, new ItemTile[0],
+                CreateChild("Wear", view).AddComponent<Button>(), CreateChild("Drop", view).AddComponent<Button>(),
+                CreateChild("DropOne", view).AddComponent<Button>(), CreateChild("Message", view).AddComponent<Text>());
+            root.SetActive(true);
+            return tiles;
+        }
+
+        private static (ItemTile Tile, Button Button, Text Label) CreateTile(GameObject view)
+        {
+            GameObject go = CreateChild("Tile", view);
+            Button button = go.AddComponent<Button>();
+            Text label = CreateChild("Label", go).AddComponent<Text>();
+            ItemTile tile = go.AddComponent<ItemTile>();
+            tile.SetParts(button, go.AddComponent<Image>(), label);
+            return (tile, button, label);
+        }
+
+        private static GameObject CreateChild(string name, GameObject parent)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(parent.transform, false);
+            return child;
         }
 
         private IEnumerator Carry(Player player, params ItemStack[] carried)

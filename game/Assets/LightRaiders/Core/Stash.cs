@@ -32,13 +32,7 @@ namespace LightRaiders.Core
             if (stack.IsFree)
                 throw new ArgumentException($"The free kit does not enter the Stash: {stack}", nameof(stack));
 
-            ItemStack left = StackRules.Fill(_slots, 0, _slots.Count, stack);
-            int stackSize = ItemCatalog.Get(stack.Id).StackSize;
-            while (!left.IsEmpty)
-            {
-                _slots.Add(left.WithCount(Math.Min(stackSize, left.Count)));
-                left = left.WithCount(left.Count - stackSize);
-            }
+            StackRules.FillOrGrow(_slots, stack);
         }
 
         /// <summary>

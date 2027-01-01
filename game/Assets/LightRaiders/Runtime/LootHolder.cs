@@ -44,9 +44,6 @@ namespace LightRaiders
             }
         }
 
-        /// <summary>Server: the last item was just taken.</summary>
-        public event Action ServerEmptied;
-
         public override void OnStartNetwork()
         {
             _member = GetComponent<LayerMember>();
@@ -74,13 +71,9 @@ namespace LightRaiders
                 return Refusal.OutOfReach;
 
             Refusal refusal = _pile.TakeInto(inventory, slot, item);
-            if (refusal != Refusal.None)
-                return refusal;
-
-            Publish();
-            if (_pile.IsEmpty)
-                ServerEmptied?.Invoke();
-            return Refusal.None;
+            if (refusal == Refusal.None)
+                Publish();
+            return refusal;
         }
 
         /// <summary>The nearest one a Raider can take from, among those that <paramref name="match"/>; null without any.</summary>

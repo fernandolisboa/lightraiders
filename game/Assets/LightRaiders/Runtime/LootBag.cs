@@ -33,27 +33,26 @@ namespace LightRaiders
         public override void OnStartServer()
         {
             _holder = GetComponent<LootHolder>();
-            _holder.ServerEmptied += OnEmptied;
             _despawnAtTick = base.TimeManager.Tick + LifetimeTicks(base.TimeManager, _lifetimeSeconds);
             base.TimeManager.OnTick += TimeManager_OnTick;
         }
 
         public override void OnStopServer()
         {
-            _holder.ServerEmptied -= OnEmptied;
             if (base.TimeManager != null)
                 base.TimeManager.OnTick -= TimeManager_OnTick;
         }
 
         private void TimeManager_OnTick()
         {
-            if (!IsServerInitialized || _holder.HasItems)
+            if (!IsServerInitialized)
                 return;
 
-            if (base.TimeManager.Tick >= _despawnAtTick)
+            // Once it has held something, it goes as soon as it is empty.
+            if (_holder.HasItems)
+                _despawnAtTick = 0;
+            else if (base.TimeManager.Tick >= _despawnAtTick)
                 Despawn();
         }
-
-        private void OnEmptied() => Despawn();
     }
 }

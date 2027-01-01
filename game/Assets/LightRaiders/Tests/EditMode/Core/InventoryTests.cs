@@ -411,6 +411,19 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void TakeAll_RemovesTheWholeStack()
+        {
+            Inventory inventory = With((First, Of(ItemId.Scrap, 7)));
+
+            Assert.That(inventory.TakeAll(First, out ItemStack taken), Is.EqualTo(Refusal.None));
+
+            Assert.That(taken, Is.EqualTo(Of(ItemId.Scrap, 7)));
+            Assert.That(inventory.TakeAll(First, out _), Is.EqualTo(Refusal.EmptySlot));
+            Assert.That(inventory.TakeAll(-1, out _), Is.EqualTo(Refusal.NoSuchSlot));
+            Assert.That(inventory.TakeAll(InventorySlots.Count, out _), Is.EqualTo(Refusal.NoSuchSlot));
+        }
+
+        [Test]
         public void Place_Moves_Merges_OrTradesPlaces()
         {
             Inventory inventory = With((First, Of(ItemId.Scrap, 7)), (First + 1, Of(ItemId.Scrap, 2)), (First + 2, Of(ItemId.Camera)));

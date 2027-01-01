@@ -48,7 +48,7 @@ namespace LightRaiders
         private ItemId _selectedItem;
         private float _messageUntil;
 
-        public bool IsOpen => _inventory != null && _inventory.IsScreenOpen;
+        public bool IsOpen => _inventory != null && _inventory.IsSpawned && _inventory.IsScreenOpen;
 
         /// <summary>The slot picked first, waiting for a place to go or a button; -1 for none.</summary>
         public int Selected { get; private set; } = Nothing;
@@ -125,7 +125,7 @@ namespace LightRaiders
         /// <summary>Takes the item shown on one of the loot tiles.</summary>
         public void ClickLoot(int tile)
         {
-            if (!IsOpen || Loot == null || tile >= _lootSlots.Count)
+            if (!IsOpen || Loot == null || !Loot.IsSpawned || tile >= _lootSlots.Count)
                 return;
 
             int slot = _lootSlots[tile];
@@ -145,7 +145,7 @@ namespace LightRaiders
         {
             if (!IsOpen || Selected == Nothing)
                 return;
-            _inventory.RequestDrop(Selected, _inventory.Slots[Selected].Count);
+            _inventory.RequestDrop(Selected, onlyOne: false);
             Selected = Nothing;
         }
 
@@ -153,7 +153,7 @@ namespace LightRaiders
         public void DropOneSelected()
         {
             if (IsOpen && Selected != Nothing)
-                _inventory.RequestDrop(Selected, 1);
+                _inventory.RequestDrop(Selected, onlyOne: true);
         }
 
         private void Awake()
@@ -189,7 +189,7 @@ namespace LightRaiders
         private void Update()
         {
             // Dead, extracted, or through a door: what was on the screen is no longer here.
-            if (!ReferenceEquals(_inventory, null) && (!IsOpen || !_inventory.IsSpawned || LayerOfRaider() != _openedInLayer))
+            if (!ReferenceEquals(_inventory, null) && (!IsOpen || LayerOfRaider() != _openedInLayer))
                 Close();
 
             if (_toggle != null && _toggle.WasPressedThisFrame())

@@ -80,7 +80,7 @@ namespace LightRaiders.Editor
 
             RectTransform loot = CreatePanel("Loot", view, LootColumns, rightSide: false);
             ItemTile[] lootTiles = new ItemTile[LootTileCount];
-            SetHeight(loot, AddTiles(loot, "On the ground: click to take", Margin, lootTiles, 0, LootTileCount, LootColumns, font) + Margin);
+            SetHeight(loot, AddTiles(loot, "In reach: click to take", Margin, lootTiles, 0, LootTileCount, LootColumns, font) + Margin);
 
             InventoryScreen screen = root.AddComponent<InventoryScreen>();
             screen.SetNetworkManager(networkManager);

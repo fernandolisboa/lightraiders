@@ -87,11 +87,12 @@ namespace LightRaiders
         [ServerRpc]
         public void RequestEquip(int slot) => Finish(_inventory.Equip(slot));
 
-        /// <summary>Owner: drops part or all of a stack into the bag in reach, or into a new one.</summary>
+        /// <summary>Owner: drops a stack, or one of it, into the bag in reach or a new one.</summary>
         [ServerRpc]
-        public void RequestDrop(int slot, int count)
+        public void RequestDrop(int slot, bool onlyOne)
         {
-            Refusal refusal = _inventory.Take(slot, count, out ItemStack dropped);
+            ItemStack dropped;
+            Refusal refusal = onlyOne ? _inventory.Take(slot, 1, out dropped) : _inventory.TakeAll(slot, out dropped);
             if (refusal == Refusal.None)
                 PutDown(dropped);
             Finish(refusal);
@@ -109,7 +110,8 @@ namespace LightRaiders
 
         private void PutDown(ItemStack dropped)
         {
-            LootHolder bag = LootHolder.FindInReach(this, holder => holder.TryGetComponent(out LootBag _));
+            /* A host keeps a despawned bag until its own client has let go of it. What went in there would be lost. */
+            LootHolder bag = LootHolder.FindInReach(this, holder => holder.IsServerInitialized && holder.TryGetComponent(out LootBag _));
             if (bag != null)
                 bag.ServerAdd(dropped);
             else

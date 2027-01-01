@@ -24,12 +24,7 @@ namespace LightRaiders.Core
             if (!StackRules.IsValid(stack))
                 throw new ArgumentException($"Not an item: {stack}", nameof(stack));
 
-            ItemStack left = StackRules.Fill(_slots, 0, _slots.Count, stack);
-            while (!left.IsEmpty)
-            {
-                _slots.Add(default);
-                left = StackRules.Fill(_slots, _slots.Count - 1, 1, left);
-            }
+            StackRules.FillOrGrow(_slots, stack);
         }
 
         /// <summary>
