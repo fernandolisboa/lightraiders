@@ -2,6 +2,7 @@ using FishNet.Object;
 using FishNet.Object.Prediction;
 using FishNet.Transporting;
 using FishNet.Utility.Template;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -241,7 +242,7 @@ namespace LightRaiders
         /// One interact press: a door if one is in reach, otherwise a Waygate,
         /// otherwise a Hatch or an Exfil site (server only).
         /// Doors are static scene data, so every runner resolves them the same way.
-        /// A Waygate's readiness is server state: the server decides, the owner
+        /// A Waygate's readiness and the worn Relic are server state: the server decides, the owner
         /// predicts from its replicated view, and spectators wait for correction.
         /// </summary>
         private void TryUseInteractable(ReplicateState state, uint tick)
@@ -289,7 +290,7 @@ namespace LightRaiders
 
             bool use;
             if (IsServerInitialized)
-                use = gate.ServerTryUse();
+                use = gate.ServerTryUse(RaiderInventory.WornRelicOf(this));
             else if (!IsOwner)
                 return;
             else if (state.IsReplayed())
@@ -300,7 +301,7 @@ namespace LightRaiders
                 use = tick == _predictedGateTick;
             else
             {
-                use = gate.IsReady;
+                use = gate.UseBy(RaiderInventory.WornRelicOf(this)) != GateUse.Refused;
                 if (use)
                     _predictedGateTick = tick;
             }

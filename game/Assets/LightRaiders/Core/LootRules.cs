@@ -33,7 +33,7 @@ namespace LightRaiders.Core
         {
             var loot = new List<ItemStack>(2);
             if (RemnantRules.Drops(rank, random))
-                loot.Add(new ItemStack(Remnant(rank)));
+                loot.Add(new ItemStack(RemnantRules.ItemOf(rank)));
 
             (ItemId relic, double chance) = LootTuning.Relic(rank);
             if (random.NextDouble() < chance)
@@ -53,19 +53,6 @@ namespace LightRaiders.Core
             }
 
             throw new InvalidOperationException("The percentages of a loot table add up to less than 100.");
-        }
-
-        public static ItemId Remnant(ChoirRank rank)
-        {
-            switch (rank)
-            {
-                case ChoirRank.Chorister: return ItemId.ChoristerRemnant;
-                case ChoirRank.Power: return ItemId.PowerRemnant;
-                case ChoirRank.Herald: return ItemId.HeraldRemnant;
-                case ChoirRank.Dominion: return ItemId.DominionRemnant;
-                case ChoirRank.Throne: return ItemId.ThroneRemnant;
-                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
-            }
         }
     }
 }
