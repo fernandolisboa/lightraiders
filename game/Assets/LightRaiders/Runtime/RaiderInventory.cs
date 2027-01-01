@@ -55,30 +55,6 @@ namespace LightRaiders
             _health.ServerRefillShield();
         }
 
-        /// <summary>Server: whether the whole stack would fit.</summary>
-        public bool ServerHasRoomFor(ItemStack stack) => IsServerInitialized && _inventory.HasRoomFor(stack);
-
-        /// <summary>Server: picks a stack up. Returns what did not fit.</summary>
-        public ItemStack ServerAdd(ItemStack stack)
-        {
-            if (!IsServerInitialized)
-                return stack;
-
-            ItemStack left = _inventory.Add(stack);
-            Publish();
-            return left;
-        }
-
-        /// <summary>Server: consumes one of an item, if any is held.</summary>
-        public bool ServerTryUse(ItemId id)
-        {
-            if (!IsServerInitialized || !_inventory.TryUse(id))
-                return false;
-
-            Publish();
-            return true;
-        }
-
         /// <summary>Owner: puts one slot's item in another slot, trading places if something else is there.</summary>
         [ServerRpc]
         public void RequestMove(int from, int to) => Finish(_inventory.Place(from, to));
@@ -128,6 +104,30 @@ namespace LightRaiders
 
         [TargetRpc]
         private void TargetRefuse(NetworkConnection owner, Refusal refusal) => Refused?.Invoke(refusal);
+
+        /// <summary>Server: whether the whole stack would fit.</summary>
+        public bool ServerHasRoomFor(ItemStack stack) => IsServerInitialized && _inventory.HasRoomFor(stack);
+
+        /// <summary>Server: picks a stack up. Returns what did not fit.</summary>
+        public ItemStack ServerAdd(ItemStack stack)
+        {
+            if (!IsServerInitialized)
+                return stack;
+
+            ItemStack left = _inventory.Add(stack);
+            Publish();
+            return left;
+        }
+
+        /// <summary>Server: consumes one of an item, if any is held.</summary>
+        public bool ServerTryUse(ItemId id)
+        {
+            if (!IsServerInitialized || !_inventory.TryUse(id))
+                return false;
+
+            Publish();
+            return true;
+        }
 
         private void Publish()
         {

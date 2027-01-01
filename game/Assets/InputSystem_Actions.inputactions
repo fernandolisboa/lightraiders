@@ -33,6 +33,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Inventory",
+                    "type": "Button",
+                    "id": "799f10e7-4733-4744-8027-5ca555bd71af",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Interact",
                     "type": "Button",
                     "id": "852140f2-7766-474d-8707-702459ba45f3",
@@ -54,15 +63,6 @@
                     "name": "Heal",
                     "type": "Button",
                     "id": "a84d6741-324d-48d8-b59f-02c348e9d2fc",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Inventory",
-                    "type": "Button",
-                    "id": "799f10e7-4733-4744-8027-5ca555bd71af",
                     "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
@@ -458,6 +458,17 @@
                 },
                 {
                     "name": "",
+                    "id": "f8ec675a-d92c-41f8-b499-af5de8d38436",
+                    "path": "<Keyboard>/tab",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Inventory",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "1c04ea5f-b012-41d1-a6f7-02e963b52893",
                     "path": "<Keyboard>/e",
                     "interactions": "",
@@ -519,17 +530,6 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "Heal",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "f8ec675a-d92c-41f8-b499-af5de8d38436",
-                    "path": "<Keyboard>/tab",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Inventory",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

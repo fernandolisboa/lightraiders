@@ -133,7 +133,7 @@ namespace LightRaiders
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + ItemText.NameOf(use.Item)
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + (use.Item == ItemId.ShieldCell ? "Shield Cell" : use.Item.ToString())
                     + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }
