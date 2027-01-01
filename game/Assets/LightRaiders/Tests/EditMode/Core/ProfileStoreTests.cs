@@ -143,6 +143,11 @@ namespace LightRaiders.Tests
         [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash><item id=\"257\" count=\"1\" /></stash></profile>")]
         [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash><item id=\"1\" count=\"0\" /></stash></profile>")]
         [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"1\"><stash /><brought><item id=\"1\" /></brought></profile>")]
+        [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash><item id=\"23\" count=\"2147483647\" /></stash></profile>")]
+        [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash><itm id=\"1\" count=\"1\" /></stash></profile>")]
+        [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash>,item id=\"1\" count=\"1\" /></stash></profile>")]
+        [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash /><brougt><item id=\"1\" count=\"1\" /></brougt></profile>")]
+        [TestCase("<profile version=\"1\" lumens=\"1\" raidsStarted=\"0\"><stash /><stash><item id=\"1\" count=\"1\" /></stash></profile>")]
         public void ADamagedFile_IsKeptAsideAndReported(string text)
         {
             AssertKeptAside(text, ProfileProblem.Damaged);
@@ -192,6 +197,17 @@ namespace LightRaiders.Tests
             AssertEqual(LoadAna(), Owning(1, Smg));
             _store.Save(Ana, Owning(2, Scrap));
             AssertEqual(LoadAna(), Owning(2, Scrap));
+        }
+
+        [Test]
+        public void ASaveThatCannotBeWritten_KeepsTheLastOne()
+        {
+            _store.Save(Ana, Owning(1, Smg));
+            Directory.CreateDirectory(AnasFile + ".tmp");
+
+            Assert.That(() => _store.Save(Ana, Owning(2, Scrap)), Throws.InstanceOf<UnauthorizedAccessException>());
+
+            AssertEqual(LoadAna(), Owning(1, Smg));
         }
 
         [Test]

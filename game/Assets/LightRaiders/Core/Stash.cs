@@ -12,10 +12,12 @@ namespace LightRaiders.Core
     {
         public const int Capacity = 80;
 
-        private List<ItemStack> _slots = new List<ItemStack>();
+        private readonly List<ItemStack> _slots = new List<ItemStack>();
 
-        /// <summary>The slots in use, none of them empty. There can be more than <see cref="Capacity"/>.</summary>
-        public IReadOnlyList<ItemStack> Slots => _slots.AsReadOnly();
+        public Stash() => Slots = _slots.AsReadOnly();
+
+        /// <summary>A live view of the slots in use, none of them empty. There can be more than <see cref="Capacity"/>.</summary>
+        public IReadOnlyList<ItemStack> Slots { get; }
 
         /// <summary>Whether the player has to recycle or sell before the next raid.</summary>
         public bool IsOverCapacity => _slots.Count > Capacity;
@@ -52,7 +54,8 @@ namespace LightRaiders.Core
                     return false;
             }
 
-            _slots = after;
+            _slots.Clear();
+            _slots.AddRange(after);
             return true;
         }
 

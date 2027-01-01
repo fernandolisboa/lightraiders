@@ -51,7 +51,7 @@ namespace LightRaiders.Core
 
         /// <summary>
         /// Moves the loadout out of the Stash and opens the raid's record, or changes nothing. Save the profile before
-        /// the Raider spawns. Each entry is a raid of its own, even into a session already in progress.
+        /// the Raider spawns. Joining a raid in progress gets an id of its own.
         /// </summary>
         public RaidRefusal StartRaid(Inventory loadout, out int raidId)
         {

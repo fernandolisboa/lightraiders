@@ -14,11 +14,7 @@ namespace LightRaiders.Core
         public LoadedProfile Load(Guid playerId)
         {
             string path = PathOf(playerId);
-            string temporary = TemporaryOf(path);
-
-            // Windows can fail a replace after removing the old file. The new one is then complete, under this name.
-            if (!File.Exists(path) && File.Exists(temporary))
-                File.Move(temporary, path);
+            FinishSwap(path);
 
             string text;
             try
@@ -43,6 +39,7 @@ namespace LightRaiders.Core
             byte[] bytes = Encoding.UTF8.GetBytes(ProfileFormat.Write(profile));
 
             Directory.CreateDirectory(_folder);
+            FinishSwap(path);
             using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 stream.Write(bytes, 0, bytes.Length);
@@ -52,6 +49,17 @@ namespace LightRaiders.Core
             if (File.Exists(path))
                 File.Replace(temporary, path, null);
             else
+                File.Move(temporary, path);
+        }
+
+        /// <summary>
+        /// Windows can fail a replace after removing the old file, which leaves the temporary one as the only copy. If
+        /// it was a first save cut short instead, it reads as damaged.
+        /// </summary>
+        private static void FinishSwap(string path)
+        {
+            string temporary = TemporaryOf(path);
+            if (!File.Exists(path) && File.Exists(temporary))
                 File.Move(temporary, path);
         }
 

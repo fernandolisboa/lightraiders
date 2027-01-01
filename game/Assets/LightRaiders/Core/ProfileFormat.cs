@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
@@ -20,6 +19,9 @@ namespace LightRaiders.Core
     {
         /// <summary>Raise it for anything an older build cannot read, a new item included.</summary>
         public const int Version = 1;
+
+        /// <summary>Far above any stack. A damaged count could otherwise open slots until the memory runs out.</summary>
+        private const int MaxCount = 10000;
 
         public static string Write(Profile profile)
         {
@@ -50,15 +52,19 @@ namespace LightRaiders.Core
                 if (version < 1 || root.Name != "profile")
                     return ProfileProblem.Damaged;
 
+                XElement[] parts = Elements(root, "stash", "brought");
+                if (parts.Count(part => part.Name == "stash") != 1 || parts.Count(part => part.Name == "brought") > 1)
+                    return ProfileProblem.Damaged;
+
                 var stash = new Stash();
-                foreach (ItemStack stack in ReadStacks(root.Element("stash") ?? throw new FormatException("No stash.")))
+                foreach (ItemStack stack in ReadStacks(root.Element("stash")))
                     stash.Add(stack);
 
                 var read = new Profile(
                     stash,
                     new LumenBalance((long)root.Attribute("lumens")),
                     (int)root.Attribute("raidsStarted"),
-                    root.Element("brought") is XElement brought ? ReadStacks(brought).ToArray() : null);
+                    root.Element("brought") is XElement brought ? ReadStacks(brought) : null);
                 read.FinishRaid(RaidResult.ConnectionLost(read.RaidsStarted));
 
                 profile = read;
@@ -80,14 +86,25 @@ namespace LightRaiders.Core
             return element;
         }
 
-        private static IEnumerable<ItemStack> ReadStacks(XElement parent) => parent.Elements("item").Select(ReadStack);
+        private static ItemStack[] ReadStacks(XElement parent) => Elements(parent, "item").Select(ReadStack).ToArray();
+
+        /// <summary>Anything unexpected is damage: skipping it would lose an item without a word.</summary>
+        private static XElement[] Elements(XElement parent, params string[] names) =>
+            parent.Nodes()
+                .Select(node => node is XElement element && names.Contains(element.Name.ToString())
+                    ? element
+                    : throw new FormatException($"Unexpected in {parent.Name}: {node}"))
+                .ToArray();
 
         private static ItemStack ReadStack(XElement element)
         {
             var id = (ItemId)checked((byte)(int)element.Attribute("id"));
-            // Tuning may have made the magazine smaller since the save. Stash.Add does the same for stack sizes.
+            var count = (int)element.Attribute("count");
+            if (count > MaxCount)
+                throw new FormatException($"Too many: {count}");
+            // Tuning may have made the magazine smaller since the save.
             int rounds = Math.Min((int?)element.Attribute("rounds") ?? 0, ItemCatalog.Get(id).Magazine);
-            return new ItemStack(id, (int)element.Attribute("count"), rounds);
+            return new ItemStack(id, count, rounds);
         }
     }
 }

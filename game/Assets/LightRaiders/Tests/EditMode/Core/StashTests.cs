@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LightRaiders.Core;
 using NUnit.Framework;
@@ -62,9 +63,11 @@ namespace LightRaiders.Tests
         {
             Stash stash = With(Of(ItemId.Scrap, 23), Of(ItemId.Fabric, 4));
 
+            IReadOnlyList<ItemStack> slots = stash.Slots;
+
             Assert.That(stash.TryTake(Of(ItemId.Scrap, 14), Of(ItemId.Fabric, 4)), Is.True);
 
-            Assert.That(stash.Slots, Is.EqualTo(new[] { Of(ItemId.Scrap, 9) }));
+            Assert.That(slots, Is.EqualTo(new[] { Of(ItemId.Scrap, 9) }));
         }
 
         [Test]

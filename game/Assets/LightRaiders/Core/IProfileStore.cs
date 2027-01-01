@@ -8,7 +8,10 @@ namespace LightRaiders.Core
     /// </summary>
     public interface IProfileStore
     {
-        /// <summary>An unknown player gets a new profile. Load before the first save of a player.</summary>
+        /// <summary>
+        /// An unknown player gets a new profile. A raid still in progress is taken for a crash and closed, so load once
+        /// per player while the server runs, before the first save, and share that profile between connections.
+        /// </summary>
         LoadedProfile Load(Guid playerId);
 
         /// <summary>Replaces what was saved, entirely or not at all.</summary>
@@ -17,7 +20,7 @@ namespace LightRaiders.Core
 
     public sealed class LoadedProfile
     {
-        internal LoadedProfile(Profile profile, ProfileProblem problem = ProfileProblem.None, string keptAt = null)
+        public LoadedProfile(Profile profile, ProfileProblem problem = ProfileProblem.None, string keptAt = null)
         {
             Profile = profile;
             Problem = problem;
@@ -29,7 +32,7 @@ namespace LightRaiders.Core
 
         public ProfileProblem Problem { get; }
 
-        /// <summary>Where the unusable profile was put aside; null if there was no problem.</summary>
+        /// <summary>Where the unusable profile was put aside; null if there was no problem. It can contain the player's id.</summary>
         public string KeptAt { get; }
     }
 }
