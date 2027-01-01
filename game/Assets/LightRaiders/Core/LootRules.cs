@@ -20,9 +20,8 @@ namespace LightRaiders.Core
             {
                 LootEntry entry = Pick(table, random.Next(100));
                 int count = random.Next(entry.Min, entry.Max + 1);
-                // A found gun is loaded. One slot per draw always fits, as no line gives more than a stack.
-                var found = new ItemStack(entry.Item, count, ItemCatalog.Get(entry.Item).Magazine);
-                StackRules.Fill(slots, 0, slots.Length, found);
+                // One slot per draw always fits, as no line gives more than a stack.
+                StackRules.Fill(slots, 0, slots.Length, ItemCatalog.NewStack(entry.Item, count));
             }
 
             return slots.Where(stack => !stack.IsEmpty).ToArray();

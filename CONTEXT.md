@@ -110,7 +110,7 @@ Reserved post-slice ranks: Virtues (support/healers), Principalities (zone comma
 The between-raid crafting station at the player's base. Crafting happens only here (in-raid crafting is deferred, not rejected).
 
 **Recycler**:
-The between-raid station that breaks any item into Materials. What makes junk worth carrying home.
+The between-raid station that breaks any item into Materials. What makes junk worth carrying home. Materials and ammo leave nothing behind, so recycling them only clears room in the Stash. The rounds in a recycled gun are lost.
 _Avoid_: Scrapper, salvage
 
 **Container**:
