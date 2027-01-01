@@ -10,7 +10,7 @@ namespace LightRaiders.Core
     /// </summary>
     public static class LootRules
     {
-        /// <summary>The stacks in a container of a place. Never empty; draws of one item are merged.</summary>
+        /// <summary>The stacks in a container of a place. Never empty; draws of one item are merged, up to its stack size.</summary>
         public static IReadOnlyList<ItemStack> Container(LayerKind place, Random random)
         {
             LootTable table = LootTuning.Container(place);

@@ -64,14 +64,19 @@ namespace LightRaiders.Tests
                     holding.TryGetValue(item.Key, out int containers);
                     holding[item.Key] = containers + 1;
                     total.TryGetValue(item.Key, out long count);
-                    total[item.Key] = count + item.Sum(stack => stack.Count);
+                    int sum = item.Sum(stack => stack.Count);
+                    total[item.Key] = count + sum;
+
+                    // Draws of one item are merged: no more stacks than its count needs.
+                    int stackSize = ItemCatalog.Get(item.Key).StackSize;
+                    Assert.That(item.Count(), Is.EqualTo((sum + stackSize - 1) / stackSize), item.Key.ToString());
                 }
             }
 
             Assert.That(holding.Keys, Is.EquivalentTo(table.Entries.Select(entry => entry.Item)));
             foreach (LootEntry entry in table.Entries)
             {
-                double odds = 1 - Math.Pow(1 - entry.Percent / 100.0, table.Draws);
+                double odds = AtLeastOne(entry.Percent, table.Draws);
                 Assert.That(holding[entry.Item] / (double)Rolls, Is.EqualTo(odds).Within(Tolerance), entry.Item.ToString());
 
                 double mean = table.Draws * entry.Percent / 100.0 * (entry.Min + entry.Max) / 2.0;
@@ -173,7 +178,9 @@ namespace LightRaiders.Tests
         {
             LootTable table = LootTuning.Container(place);
             int percent = table.Entries.Where(entry => entry.Item == item).Sum(entry => entry.Percent);
-            return 1 - Math.Pow(1 - percent / 100.0, table.Draws);
+            return AtLeastOne(percent, table.Draws);
         }
+
+        private static double AtLeastOne(int percent, int draws) => 1 - Math.Pow(1 - percent / 100.0, draws);
     }
 }
