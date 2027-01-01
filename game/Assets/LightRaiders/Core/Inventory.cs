@@ -110,6 +110,18 @@ namespace LightRaiders.Core
         public Refusal TakeAll(int slot, out ItemStack taken) => Take(slot, Exists(slot) ? _slots[slot].Count : 0, out taken);
 
         /// <summary>
+        /// Removes a stack, or one of it, to lie on the ground. What is free vanishes instead, and leaves
+        /// <paramref name="dropped"/> empty.
+        /// </summary>
+        public Refusal Drop(int slot, bool onlyOne, out ItemStack dropped)
+        {
+            Refusal refusal = onlyOne ? Take(slot, 1, out dropped) : TakeAll(slot, out dropped);
+            if (dropped.IsFree)
+                dropped = default;
+            return refusal;
+        }
+
+        /// <summary>
         /// Consumes from the carried slots before the Safe Pocket, free stacks first. All or nothing, and never what
         /// can be worn.
         /// </summary>
@@ -246,7 +258,10 @@ namespace LightRaiders.Core
             return Apply(from, _slots[to], to, source);
         }
 
-        /// <summary>What a death leaves behind: everything worn and carried, in slot order. The Safe Pocket stays.</summary>
+        /// <summary>
+        /// Empties everything but the Safe Pocket, and returns what a death leaves behind, in slot order. What is free
+        /// is not left behind: it is gone.
+        /// </summary>
         public List<ItemStack> TakeAllButSafePocket()
         {
             var taken = new List<ItemStack>();
@@ -254,7 +269,8 @@ namespace LightRaiders.Core
             {
                 if (InventorySlots.IsSafePocket(i) || _slots[i].IsEmpty)
                     continue;
-                taken.Add(_slots[i]);
+                if (!_slots[i].IsFree)
+                    taken.Add(_slots[i]);
                 _slots[i] = default;
             }
 

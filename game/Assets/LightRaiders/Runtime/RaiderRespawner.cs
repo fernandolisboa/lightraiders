@@ -10,8 +10,9 @@ using UnityEngine;
 namespace LightRaiders
 {
     /// <summary>
-    /// Server-side Raider death consequences: drops a loot bag where a Raider died
-    /// and, unless death is final by then (#63), respawns that Raider at a spawn point after a fixed delay - crucially,
+    /// Server-side Raider death consequences: leaves a bag with what the Raider had where it died
+    /// and, unless death is final by then (#63), respawns that Raider with the free kit and its
+    /// Safe Pocket (#91) at a spawn point after a fixed delay - crucially,
     /// OWNED by the same connection, so the player's input authority and per-client
     /// camera reattach to the fresh body. A plain MonoBehaviour wired to a
     /// NetworkManager (RaiderCameraRig mould); it does NOT spawn Raiders on connect
@@ -43,6 +44,7 @@ namespace LightRaiders
         {
             public NetworkConnection Owner;
             public uint Tick;
+            public IReadOnlyList<ItemStack> Loadout;
         }
 
         /// <summary>Single source of truth for respawn-delay-in-ticks; tests use the same conversion.</summary>
@@ -104,28 +106,34 @@ namespace LightRaiders
         }
 
         /// <summary>
-        /// Called server-side by a dying Raider's RaiderDeathHandler. Drops a loot
-        /// bag at the death position and schedules the owner's respawn, or takes them
-        /// out of the raid once a Throne has manifested. A null or
-        /// disconnected owner still gets a bag but no respawn (no connection to give
-        /// a fresh Raider to).
+        /// Called server-side by a dying Raider's RaiderDeathHandler. Leaves a bag at
+        /// the death position, unless there is nothing to put in it, and schedules the
+        /// owner's respawn, or takes them out of the raid once a Throne has manifested.
+        /// An owner who is disconnecting leaves no bag: they get back what they brought
+        /// (ADR-0010), and it must not lie here too.
         /// </summary>
-        public void HandleRaiderDeath(NetworkConnection owner, Vector3 deathPosition, int deathLayer = LayerMember.Surface)
+        public void HandleRaiderDeath(NetworkConnection owner, Inventory inventory, Vector3 deathPosition, int deathLayer)
         {
             if (_networkManager == null || !_networkManager.ServerManager.Started)
                 return;
 
-            DropLootBag(deathPosition, deathLayer);
-
             if (owner == null || !owner.IsActive)
                 return;
+
+            IReadOnlyList<ItemStack> loadout = Loadouts.AfterDeath(inventory.Slots);
+            List<ItemStack> left = inventory.TakeAllButSafePocket();
+            if (left.Count > 0)
+                DropLootBag(deathPosition, deathLayer, left.ToArray());
 
             RaidService raid = _networkManager.GetComponent<RaidService>();
             ExtractionService extraction = ExtractionService.Of(_networkManager);
             if (raid != null && raid.DeathIsFinal && extraction != null)
                 extraction.ServerFall(owner);
             else
-                _pending.Add(new PendingRespawn { Owner = owner, Tick = _networkManager.TimeManager.Tick + _respawnTicks });
+            {
+                uint tick = _networkManager.TimeManager.Tick + _respawnTicks;
+                _pending.Add(new PendingRespawn { Owner = owner, Tick = tick, Loadout = loadout });
+            }
         }
 
         /// <summary>
@@ -137,7 +145,7 @@ namespace LightRaiders
         {
             if (_networkManager == null || !_networkManager.ServerManager.Started || owner == null || !owner.IsActive)
                 return false;
-            RespawnRaider(owner);
+            RespawnRaider(owner, Loadouts.Test);
             return true;
         }
 
@@ -176,12 +184,12 @@ namespace LightRaiders
             {
                 if (tick < _pending[i].Tick)
                     continue;
-                RespawnRaider(_pending[i].Owner);
+                RespawnRaider(_pending[i].Owner, _pending[i].Loadout);
                 _pending.RemoveAt(i);
             }
         }
 
-        private void RespawnRaider(NetworkConnection owner)
+        private void RespawnRaider(NetworkConnection owner, IReadOnlyList<ItemStack> loadout)
         {
             // The owner may have disconnected during the down time; drop the respawn if so.
             if (owner == null || !owner.IsActive)
@@ -200,6 +208,7 @@ namespace LightRaiders
                 layers.ServerSetConnectionLayer(owner, LayerMember.Surface);
 
             NetworkObject nob = _networkManager.GetPooledInstantiated(_raiderPrefab, position, rotation, true);
+            nob.GetComponent<RaiderInventory>().ServerInitLoadout(loadout);
             /* Spawn OWNED by the original connection: FishNet gives that client input
              * authority, and its RaiderCameraRig re-acquires the owned Raider on the
              * next frame - camera and control survive death with no extra wiring. */

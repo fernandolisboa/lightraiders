@@ -36,12 +36,16 @@ _Avoid_: Bank, storage, inventory (ambiguous with in-raid inventory)
 What a player picks from their Stash to take into a raid. The free kit is added to it, never picked from the Stash.
 _Avoid_: Build, gear set
 
+**Free kit**:
+The basic gun, ammo, Shield and Shield Cell that every Raider can always enter with. It is worth nothing: dropped, or left behind by a death, it vanishes.
+_Avoid_: Starter kit, default loadout
+
 **Profile**:
 What the server remembers about one player: their Stash, their Lumens, and what they brought to a raid in progress.
 _Avoid_: Save, account (an account will identify a player; the profile is what they own)
 
 **Safe Pocket**:
-A small set of inventory slots whose contents always survive the raid, even on death. Everything else carried is lost on death and lootable from the corpse.
+A small set of inventory slots whose contents always survive the raid, even on death. Everything else waits in a bag where the Raider fell, for anyone to take until the raid ends.
 _Avoid_: Secure container, safe box
 
 **Escalation**:
@@ -77,7 +81,7 @@ A fixed teleporter linking two points on a map. Only 1–3 exist per map, and an
 _Avoid_: Teleporter, portal
 
 **Fallen**:
-A Raider who died after a Throne had manifested: out until the raid ends. Before the first Throne, a death only costs a respawn.
+A Raider who died after a Throne had manifested: out until the raid ends. A Raider who dies before the first Throne is not Fallen: they come back with the free kit and their Safe Pocket.
 _Avoid_: Eliminated, spectator
 
 ## The Choir

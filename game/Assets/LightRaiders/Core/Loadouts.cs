@@ -16,6 +16,22 @@ namespace LightRaiders.Core
         /// </summary>
         public static IReadOnlyList<ItemStack> Test { get; } = Array.AsReadOnly(CreateTest());
 
+        /// <summary>
+        /// What a Raider comes back with after a death: the free kit, and the Safe Pocket they died with. A free item in
+        /// there is left out, because the new kit replaces it.
+        /// </summary>
+        public static IReadOnlyList<ItemStack> AfterDeath(IReadOnlyList<ItemStack> slots)
+        {
+            ItemStack[] after = CreateFreeKit();
+            for (int i = InventorySlots.FirstSafePocket; i < InventorySlots.FirstSafePocket + InventorySlots.SafePocketSize; i++)
+            {
+                if (!slots[i].IsFree)
+                    after[i] = slots[i];
+            }
+
+            return after;
+        }
+
         private static ItemStack[] CreateFreeKit()
         {
             int magazine = ItemCatalog.Get(ItemId.Pistol).Magazine;

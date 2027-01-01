@@ -43,6 +43,8 @@ namespace LightRaiders
         /* The holder's slots that hold something, in the order the tiles show them. */
         private readonly List<int> _lootSlots = new List<int>();
         private InputAction _toggle;
+        private Text _dropLabel;
+        private Text _dropOneLabel;
         private RaiderInventory _inventory;
         private int _openedInLayer;
         private ItemId _selectedItem;
@@ -175,6 +177,8 @@ namespace LightRaiders
             _equipButton.onClick.AddListener(EquipSelected);
             _dropButton.onClick.AddListener(DropSelected);
             _dropOneButton.onClick.AddListener(DropOneSelected);
+            _dropLabel = _dropButton.GetComponentInChildren<Text>(includeInactive: true);
+            _dropOneLabel = _dropOneButton.GetComponentInChildren<Text>(includeInactive: true);
             _toggle = _actions.FindAction("Player/Inventory", throwIfNotFound: true);
             _toggle.Enable();
             ShowView(false);
@@ -263,6 +267,9 @@ namespace LightRaiders
             _equipButton.interactable = Selected != Nothing;
             _dropButton.interactable = Selected != Nothing;
             _dropOneButton.interactable = Selected != Nothing;
+            bool vanishes = Selected != Nothing && slots[Selected].IsFree;
+            _dropLabel.text = vanishes ? "Discard" : "Drop";
+            _dropOneLabel.text = vanishes ? "Discard one" : "Drop one";
             _messageLabel.text = Message;
         }
 
