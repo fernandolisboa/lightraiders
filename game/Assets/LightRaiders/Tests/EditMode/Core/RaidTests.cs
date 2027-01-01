@@ -75,7 +75,7 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void Rejoin_AfterAReset_StartsANewRaidAtZero()
+        public void Entering_AfterAReset_StartsANewRaidAtZero()
         {
             Raid raid = RaidInProgress();
             raid.Tick(90, inPlay: 1, waiting: 0);

@@ -11,10 +11,12 @@ namespace LightRaiders
     {
         private const string Key = "LightRaiders.PlayerId";
 
-        public static Guid Load()
+        // The virtual players of the editor share these settings, and each is a player of its own.
+        public static Guid Load() => Load(Key + VirtualPlayer.Name);
+
+        /// <summary>The id kept under a key of PlayerPrefs, so that tests leave the real one alone.</summary>
+        public static Guid Load(string key)
         {
-            // The virtual players of the editor share these settings, and each is a player of its own.
-            string key = Key + VirtualPlayer.Name;
             if (Guid.TryParse(PlayerPrefs.GetString(key), out Guid known) && known != Guid.Empty)
                 return known;
 

@@ -173,7 +173,7 @@ namespace LightRaiders
             _putBackButton.interactable = Selected != Nothing;
             _putBackOneButton.interactable = Selected != Nothing;
             _raidButton.interactable = _fold.MayEnterRaid;
-            _ownedLabel.text = "Stash: " + (_fold.Profile.Stash?.Length ?? 0) + " of " + Stash.Capacity + " slots | Lumens: " + _fold.Profile.Lumens;
+            _ownedLabel.text = FoldText.OwnedOf(_fold.Profile);
             _lastRaidLabel.text = _fold.LastRaid is RaidEndedBroadcast raid ? FoldText.Of(raid) : string.Empty;
             _messageLabel.text = Message;
         }

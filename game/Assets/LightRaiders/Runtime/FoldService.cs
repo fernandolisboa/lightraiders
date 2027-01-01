@@ -111,6 +111,7 @@ namespace LightRaiders
 
         private void OnDestroy()
         {
+            Close();
             if (!_hooked || _networkManager == null)
                 return;
             _networkManager.ServerManager.OnServerConnectionState -= OnServerConnectionState;
@@ -124,14 +125,20 @@ namespace LightRaiders
             if (args.ConnectionState == LocalConnectionState.Started)
                 Open();
             else if (args.ConnectionState == LocalConnectionState.Stopped)
-                // A raid still on record counts as a crash when its profile is loaded again.
-                _fold = null;
+                Close();
         }
 
         private void Open()
         {
             _store ??= new FileProfileStore(Path.Combine(Application.persistentDataPath, "Profiles"));
             _fold = new Fold(_store, OnStorageFailed);
+        }
+
+        /// <summary>A raid still on record counts as a crash when its profile is loaded again.</summary>
+        private void Close()
+        {
+            _fold?.SaveUnsaved();
+            _fold = null;
         }
 
         /// <summary>Without the message: it can contain the player's id, and logs get shared.</summary>

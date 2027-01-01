@@ -50,7 +50,7 @@ namespace LightRaiders.Editor
             Text message = ScreenBuilder.CreateHeading("Message", loadout, y, font, lines: 2);
             y += 2 * ScreenBuilder.HeadingHeight;
             ScreenBuilder.CreateHeading("Hint", loadout, y, font, lines: 2).text =
-                "Click an item here, then a slot or a button.\nThe free kit fills in what you don't bring.";
+                "Click an item here, then a slot or a button.\nNo gun, Shield or Shield Cell? You get a free one. Bring ammo for your own gun.";
             y += 2 * ScreenBuilder.HeadingHeight;
             Text lastRaid = ScreenBuilder.CreateHeading("LastRaid", loadout, y, font, LastRaidLines);
             ScreenBuilder.SetHeight(loadout, y + LastRaidLines * ScreenBuilder.HeadingHeight + ScreenBuilder.Margin);

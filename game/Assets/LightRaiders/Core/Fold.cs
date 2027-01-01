@@ -34,7 +34,7 @@ namespace LightRaiders.Core
         /// <summary>CONTEXT.md "Fallen".</summary>
         public bool IsFallen { get; internal set; }
 
-        /// <summary>False if the latest change is only in memory. The next save includes it.</summary>
+        /// <summary>False if the latest change is only in memory. The next save includes it, at the latest when the server stops.</summary>
         public bool IsSaved { get; internal set; } = true;
     }
 
@@ -154,10 +154,21 @@ namespace LightRaiders.Core
             return released;
         }
 
+        /// <summary>
+        /// Before the server stops: tries once more to save every change that is only in memory. A raid in progress
+        /// stays on record.
+        /// </summary>
+        public void SaveUnsaved()
+        {
+            foreach (FoldPlayer player in _players.Values.Where(player => !player.IsSaved))
+                Save(player);
+        }
+
         private IReadOnlyList<ItemStack> Finish(FoldPlayer player, Func<int, RaidResult> resultOf)
         {
             RaidResult result = resultOf(player?.Profile.RaidsStarted ?? 0);
-            if (player != null && player.Profile.FinishRaid(result))
+            // Also when only an earlier change is left to save: a player who leaves may not bring another chance.
+            if (player != null && (player.Profile.FinishRaid(result) || !player.IsSaved))
                 Save(player);
             return result.Kept;
         }

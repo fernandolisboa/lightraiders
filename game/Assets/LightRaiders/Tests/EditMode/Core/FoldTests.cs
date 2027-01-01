@@ -281,6 +281,47 @@ namespace LightRaiders.Tests
             Assert.That(StashOf(AnasConnection), Is.EqualTo(new[] { Ring }));
         }
 
+        [Test]
+        public void AResultThatCannotBeSaved_IsSavedWhenThePlayerLeaves()
+        {
+            Own(Ana, Smg);
+            Join(AnasConnection, Ana);
+            Enter(AnasConnection, Smg);
+            _store.IsBroken = true;
+            _fold.Extract(AnasConnection, Carrying(Smg, Ring));
+
+            _store.IsBroken = false;
+            _fold.Leave(AnasConnection);
+
+            Restart();
+            Join(AnasConnection, Ana);
+            Assert.That(StashOf(AnasConnection), Is.EquivalentTo(new[] { Smg, Ring }));
+        }
+
+        [Test]
+        public void SaveUnsaved_SavesWhatIsOnlyInMemory_AndLeavesARaidInProgressOnRecord()
+        {
+            Own(Ana, Smg);
+            Own(Bia, Smg);
+            Join(AnasConnection, Ana);
+            Join(BiasConnection, Bia);
+            Enter(AnasConnection, Smg);
+            Enter(BiasConnection, Smg);
+            _store.IsBroken = true;
+            _fold.Extract(AnasConnection, Carrying(Smg, Ring));
+            _fold.Leave(AnasConnection);
+
+            _store.IsBroken = false;
+            _store.Saves = 0;
+            _fold.SaveUnsaved();
+
+            Assert.That(_store.Saves, Is.EqualTo(1));
+            Assert.That(_store.Saved(Bia), Does.Contain("<brought>"));
+            Restart();
+            Join(AnasConnection, Ana);
+            Assert.That(StashOf(AnasConnection), Is.EquivalentTo(new[] { Smg, Ring }));
+        }
+
         private Fold NewFold() => new Fold(_store, _ => _store.Reported++);
 
         /// <summary>Only what was saved is left.</summary>

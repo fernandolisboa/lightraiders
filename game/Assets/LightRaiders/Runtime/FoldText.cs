@@ -21,11 +21,15 @@ namespace LightRaiders
             if (fold.RaidRefusal != RaidRefusal.None)
                 return Of(fold.RaidRefusal);
             if (!fold.Profile.IsSaved)
-                return "The host could not save your latest changes. It tries again with the next one.";
+                return "The host could not save your latest changes. It tries again later.";
             if (fold.LastRaid == null && fold.Profile.Problem != ProfileProblem.None)
                 return Of(fold.Profile.Problem);
             return string.Empty;
         }
+
+        /// <summary>What the player owns, in numbers.</summary>
+        public static string OwnedOf(ProfileBroadcast profile) =>
+            "Stash: " + (profile.Stash?.Length ?? 0) + " of " + Stash.Capacity + " slots | Lumens: " + profile.Lumens;
 
         /// <summary>How a raid went, and what came home.</summary>
         public static string Of(RaidEndedBroadcast raid) => raid.IsExtracted

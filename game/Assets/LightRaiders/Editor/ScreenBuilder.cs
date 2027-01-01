@@ -61,12 +61,10 @@ namespace LightRaiders.Editor
             panel.anchorMax = anchor;
             panel.pivot = anchor;
             panel.anchoredPosition = offset;
-            panel.sizeDelta = new Vector2(PanelWidth(columns), 0f);
+            panel.sizeDelta = new Vector2(2f * Margin + columns * TileSize.x + (columns - 1) * Gap, 0f);
             panel.gameObject.AddComponent<Image>().color = PanelColor;
             return panel;
         }
-
-        public static float PanelWidth(int columns) => 2f * Margin + columns * TileSize.x + (columns - 1) * Gap;
 
         public static void SetHeight(RectTransform panel, float height) => panel.sizeDelta = new Vector2(panel.sizeDelta.x, height);
 
