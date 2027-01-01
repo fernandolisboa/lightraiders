@@ -72,7 +72,7 @@ namespace LightRaiders.Tests
         private static ExfilSite FindSite(NetworkManager manager) => ExfilSite.FindNearest(SitePos, manager, 0.5f);
 
         [UnityTest]
-        public IEnumerator Call_CountsDownForEverySurfaceObserver_ThenExtractsOnlyRaidersInTheZone_AndRejoinRespawns()
+        public IEnumerator Call_CountsDownForEverySurfaceObserver_ThenExtractsOnlyRaidersInTheZone_AndTheyCanRaidAgain()
         {
             NetworkObject exfilPrefab = null;
 #if UNITY_EDITOR
@@ -89,11 +89,8 @@ namespace LightRaiders.Tests
             sites.SetNetworkManager(server);
 
             NetworkManager clientA = _harness.CreateNetworkManager(withSpawner: false);
-            GameObject overlayGo = new GameObject("ExtractionClientA");
-            _sceneObjects.Add(overlayGo);
-            ExtractionClient overlayA = overlayGo.AddComponent<ExtractionClient>();
+            FoldClient foldA = NetworkSessionHarness.AddFold(clientA);
             clientA.ClientManager.StartConnection();
-            overlayA.SetNetworkManager(clientA);
             yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "Client A never saw its owned Raider.");
             NetworkManager clientB = _harness.CreateNetworkManager(withSpawner: false);
             clientB.ClientManager.StartConnection();
@@ -141,18 +138,19 @@ namespace LightRaiders.Tests
                 () => NetworkSessionHarness.FindOnView(clientB.ClientManager.Objects.Spawned, raiderAId) == null
                     && NetworkSessionHarness.FindOwnedRaider(clientA) == null,
                 "A's despawn never reached the clients.");
-            yield return _harness.WaitUntil(() => overlayA.IsExtracted, "A's client never got the Extracted notice.");
-            Assert.That(overlayA.LastRoute, Is.EqualTo(ExtractionRoute.Exfil));
+            yield return _harness.WaitUntil(() => foldA.LastRaid != null, "A's client never heard of the extraction.");
+            Assert.That(foldA.LastRaid.Value.Route, Is.EqualTo(ExtractionRoute.Exfil));
             Assert.That(raiderBOnServer != null && raiderBOnServer.IsSpawned, "B, outside the zone, was extracted too.");
             Assert.IsNotNull(NetworkSessionHarness.FindOwnedRaider(clientB), "B lost its Raider.");
 
-            // Debug rejoin: A gets a fresh Raider on the Surface and the overlay clears.
-            overlayA.RequestRejoin();
-            yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "A's rejoin request never respawned it.");
+            // A raids again with a fresh Raider on the Surface.
+            yield return _harness.WaitUntil(() => foldA.MayEnterRaid, "A can't raid again.");
+            foldA.RequestRaid();
+            yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "A never entered the raid.");
             NetworkObject rejoined = NetworkSessionHarness.FindOwnedRaider(clientA);
             NetworkObject rejoinedOnServer = NetworkSessionHarness.FindOnView(server.ServerManager.Objects.Spawned, rejoined.ObjectId);
             Assert.That(rejoinedOnServer.GetComponent<LayerMember>().ServerLayer, Is.EqualTo(LayerMember.Surface));
-            yield return _harness.WaitUntil(() => !overlayA.IsExtracted, "The Extracted overlay never cleared after rejoining.");
+            yield return _harness.WaitUntil(() => !foldA.IsInFold && foldA.LastRaid == null, "A is still in the Fold.");
         }
     }
 }

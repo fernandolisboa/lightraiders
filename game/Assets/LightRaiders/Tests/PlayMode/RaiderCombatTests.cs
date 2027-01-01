@@ -225,7 +225,7 @@ namespace LightRaiders.Tests
         public IEnumerator RaiderFire_PassesThroughRaider_AndDamagesTargetBehind()
         {
             /* Custom spawns so a SECOND Raider stands squarely in the shooter's +X
-             * lane: PlayerSpawner assigns Spawns[0] to the first client (the
+             * lane: the harness assigns Spawns[0] to the first client (the
              * shooter) and Spawns[1] to the second (the blocker). */
             GameObject shooterSpawnGo = new GameObject("TestShooterSpawn");
             shooterSpawnGo.transform.position = new Vector3(10f, 1f, 10f);
@@ -273,11 +273,11 @@ namespace LightRaiders.Tests
             Assert.That(
                 NetworkSessionHarness.PlanarDistance(shooterServer.transform.position, new Vector3(10f, 0f, 10f)),
                 Is.LessThan(1f),
-                "Shooter Raider is not at the expected spawn (PlayerSpawner assignment changed?).");
+                "Shooter Raider is not at the expected spawn (did the harness change its order?).");
             Assert.That(
                 NetworkSessionHarness.PlanarDistance(blockerServer.transform.position, new Vector3(14f, 0f, 10f)),
                 Is.LessThan(1f),
-                "Blocker Raider is not at the expected spawn (PlayerSpawner assignment changed?).");
+                "Blocker Raider is not at the expected spawn (did the harness change its order?).");
 
             // Converge the shooter's facing on +X.
             Vector3 basePos = shooterServer.transform.position;

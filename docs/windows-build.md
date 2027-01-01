@@ -52,4 +52,4 @@ The LFS files come over HTTPS, set in `.lfsconfig`: anyone can read them in a pu
 ## Limits
 
 - The monthly build minutes belong to the Unity organization, so both games share them.
-- One copy per PC: each hosts its own session on UDP port 7770, and a second copy opens without a Raider. Joining another player's session does not exist yet.
+- One copy per PC: each hosts its own session on UDP port 7770, and a second copy stays in the Fold without a connection. Joining another player's session does not exist yet.

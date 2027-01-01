@@ -19,7 +19,7 @@ namespace LightRaiders
     /// Raider interacting in reach of an Idle site calls it; the state and the
     /// departure tick are SyncVars, so every observer in the site's Layer (every
     /// Surface Raider) sees the call. At departure every Raider still inside the
-    /// zone, in the site's Layer, extracts through <see cref="ExtractionService"/>.
+    /// zone, in the site's Layer, extracts through <see cref="FoldService"/>.
     /// </summary>
     public sealed class ExfilSite : NetworkBehaviour
     {
@@ -124,10 +124,10 @@ namespace LightRaiders
 
         private void Depart()
         {
-            ExtractionService extraction = ExtractionService.Of(base.NetworkManager);
-            if (extraction == null)
+            FoldService fold = FoldService.Of(base.NetworkManager);
+            if (fold == null)
             {
-                Debug.LogError("ExfilSite departed with no ExtractionService beside the NetworkManager.", this);
+                Debug.LogError("ExfilSite departed with no FoldService beside the NetworkManager.", this);
                 return;
             }
 
@@ -149,7 +149,7 @@ namespace LightRaiders
             }
 
             for (int i = 0; i < _departing.Count; i++)
-                extraction.ServerExtract(_departing[i], ExtractionRoute.Exfil);
+                fold.ServerExtract(_departing[i], ExtractionRoute.Exfil);
             _departing.Clear();
         }
 

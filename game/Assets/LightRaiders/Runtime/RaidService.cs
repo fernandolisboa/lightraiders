@@ -119,9 +119,9 @@ namespace LightRaiders
                 ClearGround();
                 foreach (NetworkObject site in Spawned<ExfilSite>())
                     site.GetComponent<ExfilSite>().ServerCancelCall();
-                ExtractionService extraction = ExtractionService.Of(_networkManager);
-                if (extraction != null)
-                    extraction.ServerRaidEnded();
+                FoldService fold = FoldService.Of(_networkManager);
+                if (fold != null)
+                    fold.ServerRaidEnded();
             }
 
             foreach (ChoirRank rank in tick.Unlocked)

@@ -20,7 +20,7 @@ namespace LightRaiders
 
         /// <summary>Server only.</summary>
         private Inventory _inventory;
-        private IReadOnlyList<ItemStack> _loadout = Loadouts.Test;
+        private IReadOnlyList<ItemStack> _loadout = Loadouts.FreeKit;
         private Health _health;
 
         /// <summary>Owner: whether the inventory screen is open. The Raider can't fire or turn meanwhile.</summary>
@@ -49,10 +49,10 @@ namespace LightRaiders
             _health = GetComponent<Health>();
             ServerLoad(_loadout);
             // A pooled Raider is used again.
-            _loadout = Loadouts.Test;
+            _loadout = Loadouts.FreeKit;
         }
 
-        /// <summary>Server: what this Raider enters with, before it is spawned. Without it, the test loadout.</summary>
+        /// <summary>Server: what this Raider enters with, before it is spawned. Without it, the free kit.</summary>
         public void ServerInitLoadout(IReadOnlyList<ItemStack> slots) => _loadout = slots;
 
         /// <summary>Server: the inventory itself, for whoever settles this Raider's death. Changes don't replicate.</summary>

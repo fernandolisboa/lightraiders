@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LightRaiders.Core
 {
@@ -12,9 +13,31 @@ namespace LightRaiders.Core
         public static IReadOnlyList<ItemStack> FreeKit { get; } = Array.AsReadOnly(CreateFreeKit());
 
         /// <summary>
-        /// Until the Fold (#92) lets a player choose: the free kit, an SMG, 3 Shield Cells, 2 Bandages and a Hatch Key.
+        /// A loadout as the Raider enters with it: the free kit fills in what the player does not bring. That is a
+        /// Pistol and its ammo without a gun to hold, a Shield without one to wear, and a Shield Cell without any.
+        /// What finds no free slot is left out.
         /// </summary>
-        public static IReadOnlyList<ItemStack> Test { get; } = Array.AsReadOnly(CreateTest());
+        public static IReadOnlyList<ItemStack> WithFreeKit(Inventory brought)
+        {
+            ItemStack[] slots = brought.Slots.ToArray();
+            var loose = new List<ItemStack>();
+            if (slots[InventorySlots.FirstWeapon].IsEmpty && slots[InventorySlots.FirstWeapon + 1].IsEmpty)
+            {
+                slots[InventorySlots.FirstWeapon] = FreeKit[InventorySlots.FirstWeapon];
+                loose.Add(FreeKit[InventorySlots.FirstCarried]);
+            }
+
+            if (slots[InventorySlots.Shield].IsEmpty)
+                slots[InventorySlots.Shield] = FreeKit[InventorySlots.Shield];
+            if (brought.CountOf(ItemId.ShieldCell) == 0)
+                loose.Add(FreeKit[InventorySlots.FirstCarried + 1]);
+
+            if (!Inventory.TryRestore(slots, out Inventory entering))
+                throw new InvalidOperationException("The free kit broke a loadout that kept every rule.");
+            foreach (ItemStack stack in loose)
+                entering.Add(stack);
+            return entering.Slots;
+        }
 
         /// <summary>
         /// What a Raider comes back with after a death: the free kit, and the Safe Pocket they died with. A free item in
@@ -40,18 +63,6 @@ namespace LightRaiders.Core
             slots[InventorySlots.Shield] = new ItemStack(ItemId.ShieldTier1, isFree: true);
             slots[InventorySlots.FirstCarried] = new ItemStack(ItemId.LightAmmo, FreeRounds - magazine, isFree: true);
             slots[InventorySlots.FirstCarried + 1] = new ItemStack(ItemId.ShieldCell, isFree: true);
-            return slots;
-        }
-
-        private static ItemStack[] CreateTest()
-        {
-            ItemStack[] slots = CreateFreeKit();
-            // It shares the Pistol's ammo, which leaves the carried slots alone.
-            slots[InventorySlots.FirstWeapon + 1] = new ItemStack(ItemId.Smg, rounds: ItemCatalog.Get(ItemId.Smg).Magazine);
-            slots[InventorySlots.FirstCarried + 2] = new ItemStack(ItemId.ShieldCell, 3);
-            // In the Safe Pocket, to leave room for what the raid offers.
-            slots[InventorySlots.FirstSafePocket] = new ItemStack(ItemId.Bandage, 2);
-            slots[InventorySlots.FirstSafePocket + 1] = new ItemStack(ItemId.HatchKey);
             return slots;
         }
     }

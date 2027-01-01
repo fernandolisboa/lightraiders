@@ -202,7 +202,7 @@ namespace LightRaiders.Tests
             yield return _harness.WaitForServerTicks(_server, 10);
             NetworkObject bag = NetworkSessionHarness.FindLootBag(_server.ServerManager.Objects.Spawned);
             Assert.That(bag, Is.Not.Null, "The item was lost.");
-            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { Loadouts.Test[OwnCells] }));
+            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { NetworkSessionHarness.TestLoadout[OwnCells] }));
         }
 
         [UnityTest]
@@ -327,7 +327,7 @@ namespace LightRaiders.Tests
                     _a.Server.GetComponent<Health>().ApplyDamageOnServer(Health.DefaultMaxShield + Health.DefaultMaxHealth);
                     break;
                 case Ending.Extraction:
-                    ExtractionService.Of(_server).ServerExtract(_a.Server, ExtractionRoute.Exfil);
+                    FoldService.Of(_server).ServerExtract(_a.Server, ExtractionRoute.Exfil);
                     break;
                 default:
                     _server.GetComponent<LayerService>().ServerMove(_a.Server, OtherLayer);
@@ -342,11 +342,11 @@ namespace LightRaiders.Tests
         {
             yield return Arrange(CloseToA);
             NetworkObject bag = SpawnBag(FarFromA, LayerMember.Surface, new ItemStack(ItemId.GoldRing));
-            ExtractionService.Of(_server).ServerExtract(_a.Server, ExtractionRoute.Exfil);
+            FoldService.Of(_server).ServerExtract(_a.Server, ExtractionRoute.Exfil);
             yield return _harness.WaitForServerTicks(_server, 30);
             Assert.That(bag != null && bag.IsSpawned, "The bag went away with a Raider still in the raid.");
 
-            ExtractionService.Of(_server).ServerExtract(_b.Server, ExtractionRoute.Exfil);
+            FoldService.Of(_server).ServerExtract(_b.Server, ExtractionRoute.Exfil);
             yield return _harness.WaitUntil(() => bag == null || !bag.IsSpawned, "The bag outlived the raid.");
         }
 

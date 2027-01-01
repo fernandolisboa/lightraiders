@@ -49,7 +49,7 @@ namespace LightRaiders.Tests
         public IEnumerator OnlyTheOwner_ReceivesTheContents()
         {
             yield return Arrange();
-            Assert.That(_onServer.Slots, Is.EqualTo(Loadouts.Test), "A Raider starts with the test loadout.");
+            Assert.That(_onServer.Slots, Is.EqualTo(NetworkSessionHarness.TestLoadout), "A Raider starts with the test loadout.");
             yield return _harness.WaitUntil(() => SameSlots(_onOwner, _onServer), "The loadout never reached its owner.");
 
             _onServer.ServerAdd(new ItemStack(ItemId.GoldRing));

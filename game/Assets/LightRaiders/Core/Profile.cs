@@ -13,7 +13,15 @@ namespace LightRaiders.Core
         StashOverCapacity,
         /// <summary>The server hands out the free kit after the raid starts; a loadout cannot claim it.</summary>
         FreeItemInLoadout,
-        NotInStash
+        NotInStash,
+        /// <summary>The server does not know yet who this is.</summary>
+        NotInFold,
+        /// <summary>The raid in which this player fell goes on.</summary>
+        Fallen,
+        /// <summary>It breaks a rule of the slots.</summary>
+        ForbiddenLoadout,
+        /// <summary>A raid that is not on record would cost the loadout if the server crashed.</summary>
+        NotSaved
     }
 
     /// <summary>What the server remembers about one player between raids, and through a crash in the middle of one.</summary>

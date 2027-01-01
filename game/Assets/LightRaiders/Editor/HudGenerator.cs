@@ -49,6 +49,7 @@ namespace LightRaiders.Editor
             BuildScreenHud(networkManager);
             BuildWorldBars(networkManager);
             InventoryScreenGenerator.Build(networkManager);
+            FoldScreenGenerator.Build(networkManager);
         }
 
         private static void BuildScreenHud(NetworkManager networkManager)

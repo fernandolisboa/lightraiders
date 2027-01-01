@@ -100,11 +100,11 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator Raid_ResetsAndClearsTheChoir_OnceTheLastRaiderExtracts_AndARejoinStartsAtZero()
+        public IEnumerator Raid_ResetsAndClearsTheChoir_OnceTheLastRaiderExtracts_AndTheNextOneStartsAtZero()
         {
             yield return StartServer();
             NetworkManager client = CreateClient();
-            ExtractionClient extraction = AddExtractionClient(client);
+            FoldClient fold = NetworkSessionHarness.AddFold(client);
             yield return Join(client);
             yield return JumpOnServer(client);
             int unitId = SpawnOnServer(asChoir: true).ObjectId;
@@ -113,7 +113,7 @@ namespace LightRaiders.Tests
             yield return _harness.WaitForServerTicks(_server, 5);
             Assert.That(IsOnServer(unitId), "The Choir was cleared while a Raider was in play.");
 
-            _server.GetComponent<ExtractionService>().ServerExtract(ServerRaiderOf(client), ExtractionRoute.Exfil);
+            _server.GetComponent<FoldService>().ServerExtract(ServerRaiderOf(client), ExtractionRoute.Exfil);
 
             yield return _harness.WaitUntil(() => !_raid.InProgress, "The raid never reset after the last Raider extracted.");
             Assert.That(_raid.Escalation, Is.EqualTo(0f));
@@ -121,22 +121,23 @@ namespace LightRaiders.Tests
             Assert.That(IsOnServer(remnantId), Is.False, "The reset left a Choir Remnant on the ground.");
             Assert.That(IsOnServer(bystanderId), "The reset removed something that is not of the Choir.");
 
-            yield return _harness.WaitUntil(() => extraction.IsExtracted, "The client never got the Extracted notice.");
-            extraction.RequestRejoin();
-            yield return _harness.WaitUntil(() => _raid.InProgress, "The rejoin never started a raid.");
+            yield return _harness.WaitUntil(() => fold.LastRaid != null && fold.MayEnterRaid, "The client never came back to the Fold.");
+            fold.RequestRaid();
+            yield return _harness.WaitUntil(() => _raid.InProgress, "Entering never started a raid.");
             Assert.That(_raid.Escalation, Is.LessThan(1f), "The new raid did not start at zero.");
         }
 
         [UnityTest]
-        public IEnumerator Death_IsFinalOnceAThroneManifested_ButAPendingRespawnStillHappens_AndF8WaitsForTheNextRaid()
+        public IEnumerator Death_IsFinalOnceAThroneManifested_ButAPendingRespawnStillHappens_AndTheFallenWaitForTheNextRaid()
         {
             yield return StartServer();
             NetworkManager clientA = CreateClient();
             NetworkManager clientB = CreateClient();
-            ExtractionClient screenA = AddExtractionClient(clientA);
-            ExtractionClient screenB = AddExtractionClient(clientB);
+            FoldClient foldA = NetworkSessionHarness.AddFold(clientA);
+            FoldClient foldB = NetworkSessionHarness.AddFold(clientB);
             yield return Join(clientA);
             yield return Join(clientB);
+            yield return _harness.WaitUntil(() => foldA.HasProfile && foldB.HasProfile, "A client never got a profile.");
 
             // A dies before the Throne, and respawns after it.
             Kill(clientA);
@@ -144,29 +145,30 @@ namespace LightRaiders.Tests
             Assert.That(RaidersOnServer, Is.EqualTo(1), "Precondition: A should be dead.");
             yield return _harness.WaitUntil(() => RaidersOnServer == 2, "The pending respawn was cancelled.");
             yield return _harness.WaitUntil(() => NetworkSessionHarness.FindOwnedRaider(clientA) != null, "A never got its Raider back.");
-            Assert.That(screenA.IsFallen, Is.False);
+            Assert.That(foldA.Profile.IsFallen, Is.False);
 
             // A dies again, for good.
             Kill(clientA);
-            yield return _harness.WaitUntil(() => screenA.IsFallen, "A never saw the Fallen screen.");
-            clientA.ClientManager.Broadcast(new RejoinRequestBroadcast());
+            yield return _harness.WaitUntil(() => foldA.Profile.IsFallen, "A was never told that they fell.");
+            clientA.ClientManager.Broadcast(new EnterRaidBroadcast { Loadout = new ItemStack[0] });
             yield return _harness.WaitForServerTicks(_server, RaiderRespawner.RespawnTicks(_server.TimeManager) + 10);
             Assert.That(RaidersOnServer, Is.EqualTo(1), "A came back into the raid it fell in.");
             Assert.That(_raid.InProgress, "The raid ended with B still in play.");
-            Assert.That(screenA.IsFallen && !screenA.MayRejoin, "A was offered a rejoin during the raid.");
+            Assert.That(foldA.RaidRefusal, Is.EqualTo(RaidRefusal.Fallen));
+            Assert.That(foldA.MayEnterRaid, Is.False, "A was offered the raid they fell in.");
 
             // B is the last one.
             Kill(clientB);
             yield return _harness.WaitUntil(() => !_raid.InProgress, "The raid never reset after the last Raider fell.");
-            yield return _harness.WaitUntil(() => screenA.MayRejoin && screenB.IsFallen && screenB.MayRejoin, "A client was never offered a rejoin.");
+            yield return _harness.WaitUntil(() => foldA.MayEnterRaid && foldB.LastRaid != null && foldB.MayEnterRaid, "A client was never offered the next raid.");
 
-            screenA.RequestRejoin();
-            yield return _harness.WaitUntil(() => _raid.InProgress, "The rejoin never started a raid.");
+            foldA.RequestRaid();
+            yield return _harness.WaitUntil(() => _raid.InProgress, "Entering never started a raid.");
             Assert.That(_raid.Escalation, Is.LessThan(1f), "The new raid did not start at zero.");
             Assert.That(_raid.DeathIsFinal, Is.False, "Death was final from the start of the new raid.");
-            yield return _harness.WaitUntil(() => !screenA.IsFallen, "The Fallen screen stayed after the rejoin.");
+            yield return _harness.WaitUntil(() => !foldA.IsInFold && foldA.LastRaid == null, "A is still in the Fold.");
 
-            screenB.RequestRejoin();
+            foldB.RequestRaid();
             yield return _harness.WaitUntil(() => RaidersOnServer == 2, "B could not join the new raid.");
         }
 
@@ -284,15 +286,6 @@ namespace LightRaiders.Tests
         private int RaidersOnServer => NetworkSessionHarness.CountRaiders(_server.ServerManager.Objects.Spawned);
 
         private void Kill(NetworkManager client) => ServerRaiderOf(client).GetComponent<Health>().ApplyDamageOnServer(LethalDamage);
-
-        private ExtractionClient AddExtractionClient(NetworkManager client)
-        {
-            GameObject go = new GameObject("ExtractionClient");
-            _sceneObjects.Add(go);
-            ExtractionClient extraction = go.AddComponent<ExtractionClient>();
-            extraction.SetNetworkManager(client);
-            return extraction;
-        }
 
         private RaidAnnouncements AddAnnouncements(NetworkManager client)
         {

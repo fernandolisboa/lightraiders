@@ -15,8 +15,8 @@ namespace LightRaiders
     /// Safe Pocket (#91) at a spawn point after a fixed delay - crucially,
     /// OWNED by the same connection, so the player's input authority and per-client
     /// camera reattach to the fresh body. A plain MonoBehaviour wired to a
-    /// NetworkManager (RaiderCameraRig mould); it does NOT spawn Raiders on connect
-    /// (PlayerSpawner owns the initial spawn), only in response to death. It also makes the
+    /// NetworkManager (RaiderCameraRig mould). It also spawns the Raider of a player who
+    /// enters a raid, when <see cref="FoldService"/> says so (#92), and makes the
     /// bag for what a living Raider drops (#89). Server-only
     /// per ADR-0005; clients receive the bag/despawn/respawn through FishNet.
     /// </summary>
@@ -126,27 +126,14 @@ namespace LightRaiders
                 DropLootBag(deathPosition, deathLayer, left.ToArray());
 
             RaidService raid = _networkManager.GetComponent<RaidService>();
-            ExtractionService extraction = ExtractionService.Of(_networkManager);
-            if (raid != null && raid.DeathIsFinal && extraction != null)
-                extraction.ServerFall(owner);
+            FoldService fold = FoldService.Of(_networkManager);
+            if (raid != null && raid.DeathIsFinal && fold != null)
+                fold.ServerFall(owner, inventory);
             else
             {
                 uint tick = _networkManager.TimeManager.Tick + _respawnTicks;
                 _pending.Add(new PendingRespawn { Owner = owner, Tick = tick, Loadout = loadout });
             }
-        }
-
-        /// <summary>
-        /// Debug rejoin after extraction (#38): spawns the connection a fresh Raider
-        /// at the next Surface spawn point immediately - no loot bag, no delay.
-        /// </summary>
-        /// <returns>True when a Raider was spawned for the connection.</returns>
-        public bool RejoinRaider(NetworkConnection owner)
-        {
-            if (_networkManager == null || !_networkManager.ServerManager.Started || owner == null || !owner.IsActive)
-                return false;
-            RespawnRaider(owner, Loadouts.Test);
-            return true;
         }
 
         /// <summary>Server: adds every connection whose dead Raider is still to respawn.</summary>
@@ -184,12 +171,16 @@ namespace LightRaiders
             {
                 if (tick < _pending[i].Tick)
                     continue;
-                RespawnRaider(_pending[i].Owner, _pending[i].Loadout);
+                SpawnRaider(_pending[i].Owner, _pending[i].Loadout);
                 _pending.RemoveAt(i);
             }
         }
 
-        private void RespawnRaider(NetworkConnection owner, IReadOnlyList<ItemStack> loadout)
+        /// <summary>
+        /// Server: gives a connection a Raider with this loadout at the next spawn point, when its player enters a raid
+        /// (#92) or respawns in one.
+        /// </summary>
+        public void SpawnRaider(NetworkConnection owner, IReadOnlyList<ItemStack> loadout)
         {
             // The owner may have disconnected during the down time; drop the respawn if so.
             if (owner == null || !owner.IsActive)
@@ -199,7 +190,7 @@ namespace LightRaiders
             Vector3 position = spawn != null ? spawn.position : Vector3.zero;
             Quaternion rotation = spawn != null ? spawn.rotation : Quaternion.identity;
 
-            /* Respawns are on the Surface (spawn points are Surface points). Move the
+            /* Raiders spawn on the Surface (spawn points are Surface points). Move the
              * connection's view there BEFORE spawning so the owner observes its fresh
              * Raider from the first evaluation; the prefab's LayerMember defaults to
              * the Surface too. */

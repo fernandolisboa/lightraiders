@@ -58,7 +58,7 @@ namespace LightRaiders.Tests
             public ScriptedRaiderIntentProvider Scripted;
         }
 
-        /// <summary>Starts a server whose PlayerSpawner assigns the given spawn points in connection order.</summary>
+        /// <summary>Starts a server whose harness assigns the given spawn points in connection order.</summary>
         protected NetworkManager StartServer(params Vector3[] spawnPositions)
         {
             Transform[] spawns = new Transform[spawnPositions.Length];
@@ -78,7 +78,7 @@ namespace LightRaiders.Tests
 
         /// <summary>
         /// Connects one client, waits until the server holds <paramref
-        /// name="expectedServerRaiderCount"/> Raiders (so PlayerSpawner's
+        /// name="expectedServerRaiderCount"/> Raiders (so the harness's
         /// connection-order spawn assignment is deterministic), injects a neutral
         /// scripted provider, settles the server capsule onto the floor, and resolves
         /// the handle across views. Callers invoke this sequentially with increasing
