@@ -32,6 +32,14 @@ _Avoid_: Match, run, session, game
 The player's persistent home inventory between raids. Never at risk; death cannot touch it.
 _Avoid_: Bank, storage, inventory (ambiguous with in-raid inventory)
 
+**Loadout**:
+What a player picks from their Stash to take into a raid. The free kit is added to it, never picked from the Stash.
+_Avoid_: Build, gear set
+
+**Profile**:
+What the server remembers about one player: their Stash, their Lumens, and what they brought to a raid in progress.
+_Avoid_: Save, account (an account will identify a player; the profile is what they own)
+
 **Safe Pocket**:
 A small set of inventory slots whose contents always survive the raid, even on death. Everything else carried is lost on death and lootable from the corpse.
 _Avoid_: Secure container, safe box
