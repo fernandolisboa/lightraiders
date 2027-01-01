@@ -12,8 +12,9 @@ using UnityEngine.TestTools;
 namespace LightRaiders.Tests
 {
     /// <summary>
-    /// PlayMode tests for the way from the Fold into a raid and back (#92), with real profiles on disk. Who may enter
-    /// with what is tested in the core (FoldTests, LoadoutPickerTests).
+    /// PlayMode tests for the way from the Fold into a raid and back (#92) and for its stations (#93), with real
+    /// profiles on disk. Who may enter with what, and the rules of the stations, are tested in the core (FoldTests,
+    /// LoadoutPickerTests, StationTests).
     /// </summary>
     [TestFixture]
     public class FoldPlayModeTests
@@ -275,6 +276,95 @@ namespace LightRaiders.Tests
             FoldService.Of(_server).ServerExtract(OnServer(host), ExtractionRoute.Hatch);
 
             yield return _harness.WaitUntil(() => host.Fold.MayEnterRaid && host.Fold.LastRaid != null, "The host never came back to the Fold.");
+        }
+
+        [UnityTest]
+        public IEnumerator CraftingRecyclingBuyingAndSelling_FromAClient_AreSaved()
+        {
+            var profile = new Profile();
+            foreach (ItemStack stack in new[] { new ItemStack(ItemId.Fabric, 3), new ItemStack(ItemId.Chemicals, 4), Ring, Smg })
+                profile.Stash.Add(stack);
+            Player player = NewPlayer();
+            _harness.Profiles.Save(player.Id, profile);
+            yield return StartServer();
+            yield return Connect(player);
+            FoldScreen screen = player.Client.gameObject.AddComponent<FoldScreen>();
+            StationScreen stations = player.Client.GetComponent<StationScreen>();
+            yield return null;
+
+            screen.OpenTab(FoldTab.Workbench);
+            stations.ClickOffer(IndexOf(stations, ItemId.Medkit));
+            yield return Act(player, stations);
+            Assert.That(stations.Message, Is.EqualTo("Crafted: Medkit."));
+
+            screen.OpenTab(FoldTab.Trader);
+            screen.ClickStash(SlotOf(player, ItemId.GoldRing));
+            yield return Act(player, stations);
+            stations.ClickOffer(IndexOf(stations, ItemId.Bandage));
+            yield return Act(player, stations);
+
+            screen.OpenTab(FoldTab.Recycler);
+            screen.ClickStash(SlotOf(player, ItemId.Smg));
+            Assert.That(stations.Details, Does.Contain("4 Scrap").And.Contain("rounds"));
+            yield return Act(player, stations);
+
+            Assert.That(
+                SavedStashOf(player).Select(stack => stack.Id),
+                Is.EquivalentTo(new[] { ItemId.Medkit, ItemId.Bandage, ItemId.Scrap, ItemId.Fabric, ItemId.Electronics }));
+            Assert.That(_harness.Profiles.Load(player.Id).Profile.Lumens.Amount, Is.EqualTo(285));
+            Assert.That(player.Fold.Profile.Stash, Is.EqualTo(SavedStashOf(player)));
+        }
+
+        [UnityTest]
+        public IEnumerator ARepeatedClick_AppliesAnActionOnce()
+        {
+            var profile = new Profile();
+            profile.Lumens.Earn(100);
+            Player player = NewPlayer();
+            _harness.Profiles.Save(player.Id, profile);
+            yield return StartServer();
+            yield return Connect(player);
+            FoldScreen screen = player.Client.gameObject.AddComponent<FoldScreen>();
+            StationScreen stations = player.Client.GetComponent<StationScreen>();
+            yield return null;
+            screen.OpenTab(FoldTab.Trader);
+            stations.ClickOffer(IndexOf(stations, ItemId.Bandage));
+
+            stations.Act();
+            stations.Act();
+            Assert.That(player.Fold.MayEnterRaid, Is.False, "The host has not answered yet.");
+            yield return _harness.WaitUntil(() => !player.Fold.IsAwaitingStation, "The host never answered.");
+            stations.Act(); // late: the answer dropped the pick
+            yield return _harness.WaitForServerTicks(_server, 10);
+
+            Assert.That(_harness.Profiles.Load(player.Id).Profile.Lumens.Amount, Is.EqualTo(85));
+            Assert.That(SavedStashOf(player), Is.EqualTo(new[] { new ItemStack(ItemId.Bandage) }));
+        }
+
+        [UnityTest]
+        public IEnumerator AStationRequestTheRulesRefuse_ChangesNothing()
+        {
+            Player player = NewPlayer(Ring);
+            yield return StartServer();
+            yield return Connect(player);
+
+            // The screen can't ask for this, but a changed client can.
+            Assert.That(player.Fold.RequestStation(StationAction.Buy, new ItemStack(ItemId.Pistol)), Is.True);
+
+            yield return _harness.WaitUntil(() => !player.Fold.IsAwaitingStation, "The host never answered.");
+            Assert.That(player.Fold.StationRefusal, Is.EqualTo(StationRefusal.TooFewLumens));
+            Assert.That(SavedStashOf(player), Is.EqualTo(new[] { Ring }));
+        }
+
+        private static int IndexOf(StationScreen stations, ItemId offer) => stations.Offers.ToList().IndexOf(offer);
+
+        private static int SlotOf(Player player, ItemId item) => player.Fold.Profile.Stash.Select(stack => stack.Id).ToList().IndexOf(item);
+
+        private IEnumerator Act(Player player, StationScreen stations)
+        {
+            Assert.That(stations.MayAct, Is.True, stations.Details);
+            stations.Act();
+            yield return _harness.WaitUntil(() => !player.Fold.IsAwaitingStation, "The host never answered.");
         }
 
         private int RaidersOnServer => NetworkSessionHarness.CountRaiders(_server.ServerManager.Objects.Spawned);

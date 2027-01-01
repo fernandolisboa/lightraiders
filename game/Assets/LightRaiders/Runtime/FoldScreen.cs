@@ -6,11 +6,11 @@ using UnityEngine.UI;
 namespace LightRaiders
 {
     /// <summary>
-    /// The Fold as players see it (#92): full screen whenever they have no raid to be in. They click what to take from
-    /// their Stash, see what the Raider will have, and press Raid. Client-local; it works without its view, which
-    /// tests rely on.
+    /// The Fold as players see it (#92): full screen whenever they have no raid to be in. On its first tab they click
+    /// what to take from their Stash, see what the Raider will have, and press Raid; the others are the stations of
+    /// <see cref="StationScreen"/>. Client-local; it works without its view, which tests rely on.
     /// </summary>
-    [RequireComponent(typeof(FoldClient))]
+    [RequireComponent(typeof(FoldClient), typeof(StationScreen))]
     public sealed class FoldScreen : MonoBehaviour
     {
         private const int Nothing = -1;
@@ -34,13 +34,21 @@ namespace LightRaiders
         private Text _lastRaidLabel;
         [SerializeField]
         private Text _messageLabel;
+        [SerializeField]
+        private GameObject _loadoutPanel;
+        /// <summary>One per <see cref="FoldTab"/>, in that order.</summary>
+        [SerializeField]
+        private Button[] _tabButtons = new Button[0];
 
         private FoldClient _fold;
+        private StationScreen _stations;
         private LoadoutPicker _picker;
         private Refusal _refusal;
 
         /// <summary>The loadout slot picked first, waiting for a place to go or a button; -1 for none.</summary>
         public int Selected { get; private set; } = Nothing;
+
+        public FoldTab Tab { get; private set; }
 
         public string Message => _refusal != Refusal.None ? ItemText.Of(_refusal) : FoldText.StatusOf(_fold);
 
@@ -60,9 +68,30 @@ namespace LightRaiders
             _messageLabel = message;
         }
 
-        /// <summary>Adds an item of the Stash to the loadout.</summary>
+        /// <summary>Authoring seam: the generator hands the tabs here.</summary>
+        public void SetTabs(GameObject loadoutPanel, Button[] tabButtons)
+        {
+            _loadoutPanel = loadoutPanel;
+            _tabButtons = tabButtons;
+        }
+
+        public void OpenTab(FoldTab tab)
+        {
+            Tab = tab;
+            Selected = Nothing;
+            _refusal = Refusal.None;
+            _stations.Open(tab);
+        }
+
+        /// <summary>Adds an item of the Stash to the loadout, or hands it to the station of the open tab.</summary>
         public void ClickStash(int slot)
         {
+            if (Tab != FoldTab.Loadout)
+            {
+                _stations.ClickStash(slot);
+                return;
+            }
+
             if (!CanPick)
                 return;
             Selected = Nothing;
@@ -117,6 +146,7 @@ namespace LightRaiders
         private void Awake()
         {
             _fold = GetComponent<FoldClient>();
+            _stations = GetComponent<StationScreen>();
             for (int i = 0; i < _stashTiles.Length; i++)
             {
                 int slot = i;
@@ -134,6 +164,11 @@ namespace LightRaiders
             _putBackButton.onClick.AddListener(PutBackSelected);
             _putBackOneButton.onClick.AddListener(PutBackOneSelected);
             _raidButton.onClick.AddListener(ClickRaid);
+            for (int i = 0; i < _tabButtons.Length; i++)
+            {
+                var tab = (FoldTab)i;
+                _tabButtons[i].onClick.AddListener(() => OpenTab(tab));
+            }
         }
 
         private void Update()
@@ -155,11 +190,19 @@ namespace LightRaiders
 
         private void Draw()
         {
-            IReadOnlyList<ItemStack> stash = _fold.HasProfile ? _fold.Picker.Stash : new ItemStack[0];
+            for (int i = 0; i < _tabButtons.Length; i++)
+                _tabButtons[i].interactable = i != (int)Tab;
+            _loadoutPanel.SetActive(Tab == FoldTab.Loadout);
+            _stations.Draw();
+
+            // The stations work on the whole Stash; the loadout tab shows what is left of it to take.
+            IReadOnlyList<ItemStack> stash = !_fold.HasProfile
+                ? new ItemStack[0]
+                : Tab == FoldTab.Loadout ? _fold.Picker.Stash : _fold.Profile.Stash;
             for (int i = 0; i < _stashTiles.Length; i++)
             {
                 _stashTiles[i].gameObject.SetActive(i < stash.Count || i < Stash.Capacity);
-                _stashTiles[i].Show(i < stash.Count ? stash[i] : default);
+                _stashTiles[i].Show(i < stash.Count ? stash[i] : default, i == _stations.SelectedSlot);
             }
 
             IReadOnlyList<ItemStack> entering = _fold.HasProfile ? _fold.Picker.Entering : new ItemStack[InventorySlots.Count];

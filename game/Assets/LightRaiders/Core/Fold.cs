@@ -122,6 +122,22 @@ namespace LightRaiders.Core
             return RaidRefusal.None;
         }
 
+        /// <summary>
+        /// A player's request to a station, carried out and saved, or nothing changes. A save that fails keeps the
+        /// change, like the result of a raid.
+        /// </summary>
+        public StationRefusal Use(int connection, StationAction action, ItemStack item)
+        {
+            FoldPlayer player = PlayerOf(connection);
+            if (player == null)
+                return StationRefusal.NotInFold;
+
+            StationRefusal refusal = Stations.Apply(player.Profile, action, item);
+            if (refusal == StationRefusal.None)
+                Save(player);
+            return refusal;
+        }
+
         /// <summary>Brings home everything a Raider carried, and returns it.</summary>
         public IReadOnlyList<ItemStack> Extract(int connection, Inventory inventory) =>
             Finish(PlayerOf(connection), raidId => RaidResult.Extracted(raidId, inventory));

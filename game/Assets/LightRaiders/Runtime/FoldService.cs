@@ -55,6 +55,19 @@ namespace LightRaiders
         public RaidRefusal Reason;
     }
 
+    /// <summary>Client → server: do this at a station (#93).</summary>
+    public struct StationRequestBroadcast : IBroadcast
+    {
+        public StationAction Action;
+        public ItemStack Item;
+    }
+
+    /// <summary>Server → that client: the answer to a station request, after the new profile if it changed anything.</summary>
+    public struct StationReplyBroadcast : IBroadcast
+    {
+        public StationRefusal Refusal;
+    }
+
     /// <summary>Server → owner: the raid is over for you, and your Raider is gone.</summary>
     public struct RaidEndedBroadcast : IBroadcast
     {
@@ -105,6 +118,7 @@ namespace LightRaiders
             _networkManager.ServerManager.OnRemoteConnectionState += OnRemoteConnectionState;
             _networkManager.ServerManager.RegisterBroadcast<JoinFoldBroadcast>(OnJoin);
             _networkManager.ServerManager.RegisterBroadcast<EnterRaidBroadcast>(OnEnterRaid);
+            _networkManager.ServerManager.RegisterBroadcast<StationRequestBroadcast>(OnStationRequest);
             if (_networkManager.ServerManager.Started)
                 Open();
         }
@@ -118,6 +132,7 @@ namespace LightRaiders
             _networkManager.ServerManager.OnRemoteConnectionState -= OnRemoteConnectionState;
             _networkManager.ServerManager.UnregisterBroadcast<JoinFoldBroadcast>(OnJoin);
             _networkManager.ServerManager.UnregisterBroadcast<EnterRaidBroadcast>(OnEnterRaid);
+            _networkManager.ServerManager.UnregisterBroadcast<StationRequestBroadcast>(OnStationRequest);
         }
 
         private void OnServerConnectionState(ServerConnectionStateArgs args)
@@ -184,6 +199,17 @@ namespace LightRaiders
 
             respawner.SpawnRaider(connection, entering);
             SendProfile(connection);
+        }
+
+        private void OnStationRequest(NetworkConnection connection, StationRequestBroadcast message, Channel channel)
+        {
+            if (_fold == null || !connection.IsActive)
+                return;
+
+            StationRefusal refusal = _fold.Use(connection.ClientId, message.Action, message.Item);
+            if (refusal == StationRefusal.None)
+                SendProfile(connection);
+            _networkManager.ServerManager.Broadcast(connection, new StationReplyBroadcast { Refusal = refusal });
         }
 
         /// <summary>
