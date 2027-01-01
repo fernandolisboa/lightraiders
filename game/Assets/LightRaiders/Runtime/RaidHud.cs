@@ -1,5 +1,6 @@
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -36,10 +37,50 @@ namespace LightRaiders
         /// <summary>The locally owned Raider, or null. Re-acquired after death/respawn.</summary>
         public NetworkObject OwnedRaider => _owned;
 
+        /// <summary>The items a Raider uses in the raid, and its Remnants. Empty without a Raider.</summary>
+        public string ItemsText
+        {
+            get
+            {
+                if (_owned == null)
+                    return string.Empty;
+                RaiderInventory inventory = _owned.GetComponent<RaiderInventory>();
+                return "Shield Cells: " + inventory.CountOf(ItemId.ShieldCell) + " (Q)"
+                    + " | Bandages: " + inventory.CountOf(ItemId.Bandage) + ", Medkits: " + inventory.CountOf(ItemId.Medkit) + " (F)"
+                    + " | Hatch Keys: " + inventory.CountOf(ItemId.HatchKey)
+                    + " | Choir Remnants: " + inventory.CountOf(LootFamily.ChoirRemnants);
+            }
+        }
+
+        /// <summary>The gun in hand, its magazine and the ammo left for it. Empty without a Raider.</summary>
+        public string WeaponText
+        {
+            get
+            {
+                if (_owned == null)
+                    return string.Empty;
+                RaiderWeapon weapon = _owned.GetComponent<RaiderWeapon>();
+                ItemStack gun = weapon.InHand;
+                if (gun.IsEmpty)
+                    return "No weapon";
+
+                string text = ItemText.NameOf(gun.Id);
+                if (WeaponCatalog.TryGet(gun.Id, out WeaponDefinition definition))
+                {
+                    text += ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
+                        + " | " + ItemText.NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
+                }
+
+                return text + (weapon.IsReloading
+                    ? " | Reloading " + Mathf.RoundToInt(weapon.ReloadProgress * 100f) + "%"
+                    : " | Reload (R), swap (X)");
+            }
+        }
+
         private void Update()
         {
             if (_owned == null || !_owned.IsSpawned)
-                Acquire(FindOwnedRaider());
+                Acquire(Raider.FindOwned(_networkManager));
 
             if (_owned == null)
                 return;
@@ -69,20 +110,6 @@ namespace LightRaiders
 
         private void OnDisable() => Acquire(null);
 
-        private NetworkObject FindOwnedRaider()
-        {
-            if (_networkManager == null || !_networkManager.Initialized)
-                return null;
-
-            foreach (NetworkObject networkObject in _networkManager.ClientManager.Objects.Spawned.Values)
-            {
-                if (networkObject != null && networkObject.IsOwner && networkObject.GetComponent<Raider>() != null)
-                    return networkObject;
-            }
-
-            return null;
-        }
-
         private void OnGUI()
         {
             if (_owned == null)
@@ -98,39 +125,49 @@ namespace LightRaiders
             if (gate != null)
             {
                 float remaining = gate.CooldownRemainingSeconds;
-                GUI.Label(new Rect(10f, y, 400f, 22f), remaining > 0f
-                    ? "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s"
-                    : "Waygate: ready (E)");
+                string gateLine = "Waygate: ready (E)";
+                if (remaining > 0f)
+                {
+                    gateLine = "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s";
+                    if (gate.UseBy(RaiderInventory.WornRelicOf(_owned)) != GateUse.Refused)
+                        gateLine += ", your Relic opens it (E)";
+                }
+
+                GUI.Label(new Rect(10f, y, 400f, 22f), gateLine);
                 y += 22f;
             }
 
-            // Hatch (#39): keys held, and the channel progress or a prompt at a nearby Hatch.
-            HatchKeys keys = _owned.GetComponent<HatchKeys>();
-            int keyCount = keys != null ? keys.Count : 0;
+            // Hatch (#39): the channel progress or a prompt at a nearby Hatch.
             Hatch hatch = Hatch.FindNearest(_owned.transform.position, _networkManager, HatchHudRadius);
-            string hatchLine = "Hatch keys: " + keyCount;
-            if (hatch != null && hatch.IsChannelling && hatch.ChannellerId == _owned.ObjectId)
-                hatchLine = "Hatch: opening " + Mathf.RoundToInt(hatch.ChannelProgress * 100f) + "% (stay close, don't get hit)";
-            else if (hatch != null)
-                hatchLine += keyCount > 0 ? " - Hatch nearby (E to open)" : " - Hatch nearby (needs a key)";
-            GUI.Label(new Rect(10f, y, 500f, 22f), hatchLine);
+            if (hatch != null)
+            {
+                string hatchLine;
+                if (hatch.IsChannelling && hatch.ChannellerId == _owned.ObjectId)
+                    hatchLine = "Hatch: opening " + Mathf.RoundToInt(hatch.ChannelProgress * 100f) + "% (stay close, don't get hit)";
+                else
+                    hatchLine = _owned.GetComponent<RaiderInventory>().CountOf(ItemId.HatchKey) > 0
+                        ? "Hatch nearby (E to open)"
+                        : "Hatch nearby (needs a Hatch Key)";
+                GUI.Label(new Rect(10f, y, 500f, 22f), hatchLine);
+                y += 22f;
+            }
+
+            GUI.Label(new Rect(10f, y, 800f, 22f), WeaponText);
+            y += 22f;
+            GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
             y += 22f;
 
-            // Shield Cells (#53): count, and progress while one is in use.
-            ShieldCells cells = _owned.GetComponent<ShieldCells>();
-            if (cells != null)
+            if (LootHolder.FindInReach(_ownedMovement, holder => holder.HasItems) != null)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), cells.IsUsing
-                    ? "Shield Cell: " + Mathf.RoundToInt(cells.UseProgress * 100f) + "% (can't fire)"
-                    : "Shield Cells: " + cells.Count + " (Q)");
+                GUI.Label(new Rect(10f, y, 400f, 22f), "Items in reach (Tab to open)");
                 y += 22f;
             }
 
-            // Choir Remnants (#64) carried.
-            RaiderRemnants remnants = _owned.GetComponent<RaiderRemnants>();
-            if (remnants != null)
+            RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
+            if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 400f, 22f), "Choir Remnants: " + remnants.Count);
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + ItemText.NameOf(use.Item)
+                    + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }
 

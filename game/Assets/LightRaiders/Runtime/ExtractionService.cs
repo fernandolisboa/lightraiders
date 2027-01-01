@@ -4,6 +4,7 @@ using FishNet.Connection;
 using FishNet.Managing;
 using FishNet.Object;
 using FishNet.Transporting;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -128,7 +129,7 @@ namespace LightRaiders
 
             NetworkConnection owner = raider.Owner;
             // Read before the despawn takes the Raider.
-            int remnants = raider.TryGetComponent(out RaiderRemnants carried) ? carried.Count : 0;
+            int remnants = raider.TryGetComponent(out RaiderInventory inventory) ? inventory.CountOf(LootFamily.ChoirRemnants) : 0;
             _networkManager.ServerManager.Despawn(raider);
 
             if (owner != null && owner.IsActive)

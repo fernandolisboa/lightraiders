@@ -1,4 +1,5 @@
 using FishNet.Object;
+using FishNet.Observing;
 using LightRaiders.Core;
 using LightRaiders.Editor;
 using NUnit.Framework;
@@ -64,7 +65,28 @@ namespace LightRaiders.Tests
 
             Assert.That(dropped, Is.Not.Null);
             Assert.That(dropped, Is.EqualTo(remnant.GetComponent<NetworkObject>()));
-            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponent<RaiderRemnants>(), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponent<RaiderInventory>(), Is.Not.Null);
+        }
+
+        [Test]
+        public void Raider_StartsItsHealthBeforeTheInventoryThatSizesItsShield()
+        {
+            NetworkBehaviour[] startOrder = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.RaiderPrefab).GetComponents<NetworkBehaviour>();
+
+            Assert.That(
+                System.Array.FindIndex(startOrder, behaviour => behaviour is Health),
+                Is.LessThan(System.Array.FindIndex(startOrder, behaviour => behaviour is RaiderInventory)));
+        }
+
+        [Test]
+        public void LootBag_HoldsItems_ForItsLayerAlone()
+        {
+            GameObject bag = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.LootBagPrefab);
+            SerializedProperty conditions = new SerializedObject(bag.GetComponent<NetworkObserver>()).FindProperty("_observerConditions");
+
+            Assert.That(bag.GetComponent<LootHolder>(), Is.Not.Null);
+            Assert.That(conditions.arraySize, Is.EqualTo(1));
+            Assert.That(conditions.GetArrayElementAtIndex(0).objectReferenceValue, Is.InstanceOf<LayerCondition>());
         }
 
         [Test]

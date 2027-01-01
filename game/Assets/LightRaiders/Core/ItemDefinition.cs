@@ -25,7 +25,7 @@ namespace LightRaiders.Core
     {
         internal ItemDefinition(
             ItemId id, LootFamily family, int stackSize = 1, int value = 0, WornKind worn = WornKind.None, int magazine = 0,
-            int carriedSlots = 0)
+            int carriedSlots = 0, int shieldPoints = 0, int heals = 0, double useSeconds = 0)
         {
             Id = id;
             Family = family;
@@ -34,6 +34,9 @@ namespace LightRaiders.Core
             Worn = worn;
             Magazine = magazine;
             CarriedSlots = carriedSlots;
+            ShieldPoints = shieldPoints;
+            Heals = heals;
+            UseSeconds = useSeconds;
         }
 
         public ItemId Id { get; }
@@ -53,5 +56,16 @@ namespace LightRaiders.Core
 
         /// <summary>For a backpack, the carried slots a Raider has in total while wearing it; 0 otherwise.</summary>
         public int CarriedSlots { get; }
+
+        /// <summary>The size of the Shield a Raider has while wearing it; 0 for what is not a Shield.</summary>
+        public int ShieldPoints { get; }
+
+        /// <summary>The Health it gives back; 0 for what does not heal.</summary>
+        public int Heals { get; }
+
+        /// <summary>How long it takes to use; 0 for what is not used on oneself.</summary>
+        public double UseSeconds { get; }
+
+        public uint UseTicks(int ticksPerSecond) => Ticks.FromSeconds(UseSeconds, ticksPerSecond);
     }
 }

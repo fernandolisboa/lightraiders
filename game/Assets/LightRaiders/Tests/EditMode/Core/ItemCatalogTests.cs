@@ -120,6 +120,31 @@ namespace LightRaiders.Tests
             Assert.That(ItemCatalog.Get(id).Worn, Is.EqualTo(WornKind.Backpack));
         }
 
+        [TestCase(ItemId.ShieldTier1, 50)]
+        [TestCase(ItemId.ShieldTier2, 75)]
+        [TestCase(ItemId.ShieldTier3, 100)]
+        public void AShield_HasItsSize(ItemId id, int points)
+        {
+            Assert.That(ItemCatalog.Get(id).ShieldPoints, Is.EqualTo(points));
+        }
+
+        [Test]
+        public void OnlyShields_HaveShieldPoints()
+        {
+            foreach (ItemDefinition item in ItemCatalog.All)
+                Assert.That(item.ShieldPoints > 0, Is.EqualTo(item.Worn == WornKind.Shield), item.Id.ToString());
+        }
+
+        [TestCase(ItemId.ShieldCell, 0, 45u)]
+        [TestCase(ItemId.Bandage, 30, 90u)]
+        [TestCase(ItemId.Medkit, 100, 180u)]
+        [TestCase(ItemId.Scrap, 0, 0u)]
+        public void AnItem_HealsAndTakesItsTime(ItemId id, int heals, uint ticksAt30PerSecond)
+        {
+            Assert.That(ItemCatalog.Get(id).Heals, Is.EqualTo(heals));
+            Assert.That(ItemCatalog.Get(id).UseTicks(30), Is.EqualTo(ticksAt30PerSecond));
+        }
+
         [TestCase(ItemId.ShieldTier1, WornKind.Shield)]
         [TestCase(ItemId.ShieldTier3, WornKind.Shield)]
         [TestCase(ItemId.WaygateRelic, WornKind.Relic)]

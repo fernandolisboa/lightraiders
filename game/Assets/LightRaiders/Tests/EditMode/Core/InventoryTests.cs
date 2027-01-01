@@ -411,6 +411,45 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void TakeAll_RemovesTheWholeStack()
+        {
+            Inventory inventory = With((First, Of(ItemId.Scrap, 7)));
+
+            Assert.That(inventory.TakeAll(First, out ItemStack taken), Is.EqualTo(Refusal.None));
+
+            Assert.That(taken, Is.EqualTo(Of(ItemId.Scrap, 7)));
+            Assert.That(inventory.TakeAll(First, out _), Is.EqualTo(Refusal.EmptySlot));
+            Assert.That(inventory.TakeAll(-1, out _), Is.EqualTo(Refusal.NoSuchSlot));
+            Assert.That(inventory.TakeAll(InventorySlots.Count, out _), Is.EqualTo(Refusal.NoSuchSlot));
+        }
+
+        [Test]
+        public void Place_Moves_Merges_OrTradesPlaces()
+        {
+            Inventory inventory = With((First, Of(ItemId.Scrap, 7)), (First + 1, Of(ItemId.Scrap, 2)), (First + 2, Of(ItemId.Camera)));
+
+            Assert.That(inventory.Place(First, First + 1), Is.EqualTo(Refusal.None));
+            Assert.That(inventory.Slots[First + 1], Is.EqualTo(Of(ItemId.Scrap, 9)));
+
+            Assert.That(inventory.Place(First + 1, First + 2), Is.EqualTo(Refusal.None));
+            Assert.That(inventory.Slots[First + 1], Is.EqualTo(Of(ItemId.Camera)));
+            Assert.That(inventory.Slots[First + 2], Is.EqualTo(Of(ItemId.Scrap, 9)));
+
+            Assert.That(inventory.Place(First + 2, First), Is.EqualTo(Refusal.None));
+            Assert.That(inventory.Slots[First], Is.EqualTo(Of(ItemId.Scrap, 9)));
+        }
+
+        [Test]
+        public void Place_IsRefused_WhenTheTradeBreaksASlotRule()
+        {
+            Inventory inventory = With((0, Of(ItemId.Pistol)), (Pocket, Of(ItemId.Camera)), (First, Of(ItemId.Scrap, 10)), (First + 1, Of(ItemId.Scrap, 10)));
+
+            AssertRefused(inventory, Refusal.NotWearable, i => i.Place(0, Pocket));
+            AssertRefused(inventory, Refusal.NotWearable, i => i.Place(First, 0));
+            AssertRefused(inventory, Refusal.StackFull, i => i.Place(First, First + 1));
+        }
+
+        [Test]
         public void Equip_FillsTheFirstEmptyWeaponSlot_ThenTradesWithTheFirstOne()
         {
             Inventory inventory = With(
@@ -566,6 +605,47 @@ namespace LightRaiders.Tests
             Assert.That(inventory, Is.Null);
             Assert.That(Inventory.TryRestore(new ItemStack[26], out inventory), Is.False);
             Assert.That(inventory, Is.Null);
+        }
+
+        [Test]
+        public void HasRoomFor_AgreesWithAdd()
+        {
+            Inventory full = With(Rings(First, 6));
+            Inventory oneShort = With(Rings(First, 5, (First + 5, Of(ItemId.PowerRemnant, 4))));
+
+            AssertRoom(full, Of(ItemId.PowerRemnant), false);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant), true);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant, 2), false);
+            AssertRoom(oneShort, Of(ItemId.HeraldRemnant), false);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant, isFree: true), false);
+            AssertRoom(new Inventory(), Of(ItemId.PowerRemnant, 30), true);
+            AssertRoom(new Inventory(), Of(ItemId.PowerRemnant, 31), false);
+        }
+
+        private static void AssertRoom(Inventory inventory, ItemStack stack, bool expected)
+        {
+            Assert.That(inventory.HasRoomFor(stack), Is.EqualTo(expected), stack.ToString());
+
+            // Add changes what it is given, so it runs on a copy.
+            Assert.That(Inventory.TryRestore(inventory.Slots, out Inventory copy), Is.True);
+            Assert.That(copy.Add(stack).IsEmpty, Is.EqualTo(expected), $"Add disagrees on {stack}.");
+        }
+
+        [Test]
+        public void HasRoomFor_IgnoresTheSafePocket()
+        {
+            Assert.That(With(Rings(First, 6, (Pocket, Of(ItemId.Bandage)))).HasRoomFor(Of(ItemId.Bandage)), Is.False);
+        }
+
+        [Test]
+        public void CountOfAFamily_CoversEverythingCarried_AndAnEmptyCopyHoldsNothing()
+        {
+            Inventory inventory = With(
+                (Pocket, Of(ItemId.ThroneRemnant)), (First, Of(ItemId.PowerRemnant, 3)), (First + 1, Of(ItemId.Scrap, 5)));
+
+            Assert.That(Inventory.CountOf(inventory.Slots, LootFamily.ChoirRemnants), Is.EqualTo(4));
+            Assert.That(Inventory.CountOf(new ItemStack[0], LootFamily.ChoirRemnants), Is.EqualTo(0));
+            Assert.That(Inventory.CountOf(new ItemStack[0], ItemId.Scrap), Is.EqualTo(0));
         }
 
         private static IEnumerable<ItemStack> InvalidContents => InvalidStacks.Where(stack => !stack.IsEmpty);

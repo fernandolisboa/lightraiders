@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -9,16 +10,17 @@ using UnityEngine.TestTools;
 namespace LightRaiders.Tests
 {
     /// <summary>
-    /// PlayMode tests for the Shield Cell placeholder (#53). Client A uses cells;
+    /// PlayMode tests for Shield Cells (#53) and healing (#87). Client A uses items;
     /// client B observes. Damage is applied on the server directly, as in
     /// HatchTests; the use itself only ever starts from a scripted intent.
     /// </summary>
     [TestFixture]
-    public class ShieldCellTests
+    public class RaiderItemUseTests
     {
         /* Past the Shield and 20 into Health, so a refill that also healed shows. */
         private const int Wound = Health.DefaultMaxShield + 20;
         private const int WoundedHealth = Health.DefaultMaxHealth - 20;
+        private const int StartingCells = 4;
 
         private NetworkSessionHarness _harness;
         private List<GameObject> _sceneObjects;
@@ -30,7 +32,10 @@ namespace LightRaiders.Tests
         private NetworkObject _viewOnB;
         private ScriptedRaiderIntentProvider _scripted;
         private Health _health;
-        private ShieldCells _cells;
+        private RaiderInventory _inventory;
+        private RaiderItemUse _use;
+
+        private int Cells => _inventory.CountOf(ItemId.ShieldCell);
 
         [SetUp]
         public void SetUp()
@@ -71,22 +76,22 @@ namespace LightRaiders.Tests
         public IEnumerator CompletedUse_RefillsShieldOnly_ConsumesOneCell_AndIsObserved()
         {
             yield return Arrange();
-            Assert.That(_cells.Count, Is.EqualTo(ShieldCells.StartingCells), "A Raider must insert with four cells.");
+            Assert.That(Cells, Is.EqualTo(StartingCells), "A Raider must insert with four cells.");
 
             _health.ApplyDamageOnServer(Wound);
             uint pressedAt = _server.TimeManager.Tick;
             yield return Press();
-            yield return _harness.WaitUntil(() => !_cells.IsUsing, "The use never completed.");
+            yield return _harness.WaitUntil(() => !_use.IsUsing, "The use never completed.");
 
-            Assert.That(_server.TimeManager.Tick - pressedAt, Is.GreaterThanOrEqualTo(ShieldCells.UseTicks(_server.TimeManager)), "The use completed early.");
+            Assert.That(_server.TimeManager.Tick - pressedAt, Is.GreaterThanOrEqualTo(UseTicks(ItemId.ShieldCell)), "The use completed early.");
             Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield), "The Shield was not refilled.");
             Assert.That(_health.CurrentHealth, Is.EqualTo(WoundedHealth), "A Shield Cell changed Health.");
-            Assert.That(_cells.Count, Is.EqualTo(ShieldCells.StartingCells - 1), "A completed use must consume exactly one cell.");
+            Assert.That(Cells, Is.EqualTo(StartingCells - 1), "A completed use must consume exactly one cell.");
 
             Health onB = _viewOnB.GetComponent<Health>();
             yield return _harness.WaitUntil(() => onB.Shield == Health.DefaultMaxShield, "The other client never saw the refilled Shield.");
             yield return _harness.WaitUntil(
-                () => _ownedA.GetComponent<ShieldCells>().Count == ShieldCells.StartingCells - 1,
+                () => _ownedA.GetComponent<RaiderInventory>().CountOf(ItemId.ShieldCell) == StartingCells - 1,
                 "The count never replicated to the owner.");
         }
 
@@ -96,15 +101,15 @@ namespace LightRaiders.Tests
             yield return Arrange();
 
             yield return HoldAndExpectNoUse("A use started with a full Shield.");
-            Assert.That(_cells.Count, Is.EqualTo(ShieldCells.StartingCells));
+            Assert.That(Cells, Is.EqualTo(StartingCells));
 
-            _cells.ServerSetCount(0);
+            Carry();
             _health.ApplyDamageOnServer(10);
             yield return HoldAndExpectNoUse("A use started with no cells.");
             Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield - 10));
 
             // Positive control: the same press works once there is a cell.
-            _cells.ServerSetCount(1);
+            _inventory.ServerAdd(new ItemStack(ItemId.ShieldCell));
             yield return Press();
         }
 
@@ -115,13 +120,13 @@ namespace LightRaiders.Tests
             _health.ApplyDamageOnServer(10);
 
             _scripted.Intent = new RaiderIntent { UseShieldCell = true };
-            yield return _harness.WaitUntil(() => _cells.IsUsing, "The press never started a use.");
-            yield return _harness.WaitUntil(() => !_cells.IsUsing, "The use never completed.");
+            yield return _harness.WaitUntil(() => _use.IsUsing, "The press never started a use.");
+            yield return _harness.WaitUntil(() => !_use.IsUsing, "The use never completed.");
 
             _health.ApplyDamageOnServer(10);
             yield return _harness.WaitForServerTicks(_server, 20);
-            Assert.That(_cells.IsUsing, Is.False, "A still-held control started a second use.");
-            Assert.That(_cells.Count, Is.EqualTo(ShieldCells.StartingCells - 1));
+            Assert.That(_use.IsUsing, Is.False, "A still-held control started a second use.");
+            Assert.That(Cells, Is.EqualTo(StartingCells - 1));
         }
 
         [UnityTest]
@@ -139,18 +144,18 @@ namespace LightRaiders.Tests
                 FirePressed = true,
             };
             yield return _harness.WaitForServerTicks(_server, 15);
-            Assert.That(_cells.IsUsing, "The use ended before the checks ran.");
+            Assert.That(_use.IsUsing, "The use ended before the checks ran.");
             Assert.That(NetworkSessionHarness.CountProjectiles(_server.ServerManager.Objects.Spawned), Is.Zero, "A Raider fired while using a Shield Cell.");
             Assert.That(_serverA.transform.position.x, Is.GreaterThan(start.x + 0.5f), "The Raider could not walk during a use.");
 
             _health.ApplyDamageOnServer(5);
-            Assert.That(_cells.IsUsing, "Damage cancelled the use.");
+            Assert.That(_use.IsUsing, "Damage cancelled the use.");
 
             // Positive control: the same held fire shoots once the use is over.
             yield return _harness.WaitUntil(
                 () => NetworkSessionHarness.CountProjectiles(_server.ServerManager.Objects.Spawned) > 0,
                 "Firing never resumed after the use.");
-            Assert.That(_cells.IsUsing, Is.False);
+            Assert.That(_use.IsUsing, Is.False);
             Assert.That(_health.Shield, Is.EqualTo(Health.DefaultMaxShield));
         }
 
@@ -158,7 +163,7 @@ namespace LightRaiders.Tests
         public IEnumerator DyingMidUse_LeavesTheRespawnedRaiderWithFourCells()
         {
             yield return Arrange();
-            _cells.ServerSetCount(2);
+            Carry(new ItemStack(ItemId.ShieldCell, 2));
             _health.ApplyDamageOnServer(10);
             yield return Press();
 
@@ -172,11 +177,74 @@ namespace LightRaiders.Tests
                 {
                     NetworkObject owned = NetworkSessionHarness.FindOwnedRaider(clientA);
                     return owned != null && owned.ObjectId != deadId
-                        && owned.GetComponent<ShieldCells>().Count == ShieldCells.StartingCells
-                        && !owned.GetComponent<ShieldCells>().IsUsing;
+                        && owned.GetComponent<RaiderInventory>().CountOf(ItemId.ShieldCell) == StartingCells
+                        && !owned.GetComponent<RaiderItemUse>().IsUsing;
                 },
                 "The respawned Raider never showed four idle cells.",
                 15f);
+        }
+
+        [UnityTest]
+        public IEnumerator Healing_TakesItsTime_RestoresHealthOnly_AndConsumesTheItemAtTheEnd()
+        {
+            yield return Arrange();
+            Carry(new ItemStack(ItemId.Bandage, 2));
+            _health.ApplyDamageOnServer(Health.DefaultMaxShield + 50);
+
+            uint pressedAt = _server.TimeManager.Tick;
+            yield return PressHeal();
+            Assert.That(_use.Item, Is.EqualTo(ItemId.Bandage));
+            Assert.That(_inventory.CountOf(ItemId.Bandage), Is.EqualTo(2), "The Bandage was consumed at the start.");
+            yield return _harness.WaitUntil(() => _ownedA.GetComponent<RaiderItemUse>().Item == ItemId.Bandage, "The owner never saw the use.");
+            Assert.That(_viewOnB.GetComponent<RaiderItemUse>().IsUsing, Is.False, "Another client learned what the Raider uses.");
+
+            yield return _harness.WaitUntil(() => !_use.IsUsing, "The use never completed.");
+            Assert.That(_server.TimeManager.Tick - pressedAt, Is.GreaterThanOrEqualTo(UseTicks(ItemId.Bandage)), "The use completed early.");
+            Assert.That(_health.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth - 50 + 30));
+            Assert.That(_health.Shield, Is.EqualTo(0), "Healing changed the Shield.");
+            Assert.That(_inventory.CountOf(ItemId.Bandage), Is.EqualTo(1));
+
+            yield return _harness.WaitUntil(
+                () => _viewOnB.GetComponent<Health>().CurrentHealth == _health.CurrentHealth, "The other client never saw the healed Health.");
+        }
+
+        [UnityTest]
+        public IEnumerator Healing_NeverPassesTheMaximum()
+        {
+            yield return Arrange();
+            Carry(new ItemStack(ItemId.Bandage));
+            _health.ApplyDamageOnServer(Health.DefaultMaxShield + 10);
+
+            yield return PressHeal();
+            yield return _harness.WaitUntil(() => !_use.IsUsing, "The use never completed.");
+
+            Assert.That(_health.CurrentHealth, Is.EqualTo(Health.DefaultMaxHealth));
+            Assert.That(_inventory.CountOf(ItemId.Bandage), Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator Healing_DoesNotStart_AtFullHealth_WithNothingToUse_OrDuringAnotherUse()
+        {
+            yield return Arrange();
+            _health.ApplyDamageOnServer(10);
+            yield return HoldAndExpectNoUse("Healing started at full Health.", new RaiderIntent { Heal = true });
+
+            Carry(new ItemStack(ItemId.ShieldCell));
+            _health.ApplyDamageOnServer(Wound);
+            yield return HoldAndExpectNoUse("Healing started with nothing to heal with.", new RaiderIntent { Heal = true });
+
+            _inventory.ServerAdd(new ItemStack(ItemId.Medkit));
+            yield return Press();
+            _scripted.Intent = new RaiderIntent { Heal = true };
+            yield return _harness.WaitForServerTicks(_server, 10);
+            Assert.That(_use.Item, Is.EqualTo(ItemId.ShieldCell), "Healing replaced a running use.");
+
+            // Positive control: a new press works once the hands are free, and it takes what is held.
+            yield return _harness.WaitUntil(() => !_use.IsUsing, "The Shield Cell never completed.");
+            _scripted.Intent = new RaiderIntent();
+            yield return _harness.WaitForServerTicks(_server, 5);
+            yield return PressHeal();
+            Assert.That(_use.Item, Is.EqualTo(ItemId.Medkit));
         }
 
         private IEnumerator Arrange()
@@ -201,8 +269,9 @@ namespace LightRaiders.Tests
 
             _serverA = NetworkSessionHarness.FindOnView(_server.ServerManager.Objects.Spawned, id);
             _health = _serverA.GetComponent<Health>();
-            _cells = _serverA.GetComponent<ShieldCells>();
-            Assert.IsNotNull(_cells, "Raider prefab has no ShieldCells - run GenerateAll first.");
+            _inventory = _serverA.GetComponent<RaiderInventory>();
+            _use = _serverA.GetComponent<RaiderItemUse>();
+            Assert.IsNotNull(_use, "Raider prefab has no RaiderItemUse - run GenerateAll first.");
 
             _scripted = new ScriptedRaiderIntentProvider();
             _ownedA.GetComponent<RaiderMovement>().SetIntentProvider(_scripted);
@@ -210,19 +279,29 @@ namespace LightRaiders.Tests
             yield return _harness.SettleServerRaider(_serverA);
         }
 
+        private void Carry(params ItemStack[] carried) => _inventory.ServerLoad(NetworkSessionHarness.Carrying(carried));
+
+        private uint UseTicks(ItemId item) => ItemCatalog.Get(item).UseTicks(_server.TimeManager.TickRate);
+
+        private IEnumerator Press() => Press(new RaiderIntent { UseShieldCell = true });
+
+        private IEnumerator PressHeal() => Press(new RaiderIntent { Heal = true });
+
         /// <summary>Holds the control until the server starts a use, then releases it.</summary>
-        private IEnumerator Press()
+        private IEnumerator Press(RaiderIntent intent)
         {
-            _scripted.Intent = new RaiderIntent { UseShieldCell = true };
-            yield return _harness.WaitUntil(() => _cells.IsUsing, "The press never started a use.");
+            _scripted.Intent = intent;
+            yield return _harness.WaitUntil(() => _use.IsUsing, "The press never started a use.");
             _scripted.Intent = new RaiderIntent();
         }
 
-        private IEnumerator HoldAndExpectNoUse(string message)
+        private IEnumerator HoldAndExpectNoUse(string message) => HoldAndExpectNoUse(message, new RaiderIntent { UseShieldCell = true });
+
+        private IEnumerator HoldAndExpectNoUse(string message, RaiderIntent intent)
         {
-            _scripted.Intent = new RaiderIntent { UseShieldCell = true };
+            _scripted.Intent = intent;
             yield return _harness.WaitForServerTicks(_server, 20);
-            Assert.That(_cells.IsUsing, Is.False, message);
+            Assert.That(_use.IsUsing, Is.False, message);
             _scripted.Intent = new RaiderIntent();
             yield return _harness.WaitForServerTicks(_server, 5);
         }

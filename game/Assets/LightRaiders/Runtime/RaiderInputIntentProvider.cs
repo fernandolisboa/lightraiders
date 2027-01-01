@@ -16,6 +16,9 @@ namespace LightRaiders
         private InputAction _attackAction;
         private InputAction _interactAction;
         private InputAction _shieldCellAction;
+        private InputAction _healAction;
+        private InputAction _reloadAction;
+        private InputAction _swapWeaponAction;
         private Camera _camera;
 
         public RaiderIntent GetIntent()
@@ -49,6 +52,24 @@ namespace LightRaiders
                 _shieldCellAction.Enable();
             }
 
+            if (_healAction == null)
+            {
+                _healAction = _actions.FindAction("Player/Heal", throwIfNotFound: true);
+                _healAction.Enable();
+            }
+
+            if (_reloadAction == null)
+            {
+                _reloadAction = _actions.FindAction("Player/Reload", throwIfNotFound: true);
+                _reloadAction.Enable();
+            }
+
+            if (_swapWeaponAction == null)
+            {
+                _swapWeaponAction = _actions.FindAction("Player/SwapWeapon", throwIfNotFound: true);
+                _swapWeaponAction.Enable();
+            }
+
             return new RaiderIntent
             {
                 Move = _moveAction.ReadValue<Vector2>(),
@@ -61,6 +82,9 @@ namespace LightRaiders
                 // Same level semantics as fire; the action's Hold interaction does not gate IsPressed.
                 Interact = _interactAction.IsPressed(),
                 UseShieldCell = _shieldCellAction.IsPressed(),
+                Heal = _healAction.IsPressed(),
+                Reload = _reloadAction.IsPressed(),
+                SwapWeapon = _swapWeaponAction.IsPressed(),
             };
         }
 
@@ -95,6 +119,9 @@ namespace LightRaiders
             _attackAction?.Disable();
             _interactAction?.Disable();
             _shieldCellAction?.Disable();
+            _healAction?.Disable();
+            _reloadAction?.Disable();
+            _swapWeaponAction?.Disable();
         }
     }
 }

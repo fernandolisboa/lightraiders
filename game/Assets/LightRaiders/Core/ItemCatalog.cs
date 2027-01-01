@@ -28,17 +28,17 @@ namespace LightRaiders.Core
             Weapon(ItemId.BoltCaster, magazine: 0),
             Weapon(ItemId.BeamProjector, magazine: 0),
 
-            Shield(ItemId.ShieldTier1),
-            Shield(ItemId.ShieldTier2),
-            Shield(ItemId.ShieldTier3),
+            Shield(ItemId.ShieldTier1, 50),
+            Shield(ItemId.ShieldTier2, 75),
+            Shield(ItemId.ShieldTier3, 100),
 
             Backpack(ItemId.BackpackTier1, 10),
             Backpack(ItemId.BackpackTier2, 14),
             Backpack(ItemId.BackpackTier3, InventorySlots.MaxCarried),
 
-            Consumable(ItemId.ShieldCell, 4),
-            Consumable(ItemId.Bandage, 4),
-            Consumable(ItemId.Medkit, 2),
+            Consumable(ItemId.ShieldCell, 4, useSeconds: 1.5),
+            Consumable(ItemId.Bandage, 4, useSeconds: 3, heals: 30),
+            Consumable(ItemId.Medkit, 2, useSeconds: 6, heals: 100),
             Consumable(ItemId.LightAmmo, 60),
             Consumable(ItemId.HeavyAmmo, 40),
             Consumable(ItemId.HatchKey, 1),
@@ -72,12 +72,14 @@ namespace LightRaiders.Core
         private static ItemDefinition Weapon(ItemId id, int magazine) =>
             new ItemDefinition(id, LootFamily.Equipment, worn: WornKind.Weapon, magazine: magazine);
 
-        private static ItemDefinition Shield(ItemId id) => new ItemDefinition(id, LootFamily.Equipment, worn: WornKind.Shield);
+        private static ItemDefinition Shield(ItemId id, int shieldPoints) =>
+            new ItemDefinition(id, LootFamily.Equipment, worn: WornKind.Shield, shieldPoints: shieldPoints);
 
         private static ItemDefinition Backpack(ItemId id, int carriedSlots) =>
             new ItemDefinition(id, LootFamily.Equipment, worn: WornKind.Backpack, carriedSlots: carriedSlots);
 
-        private static ItemDefinition Consumable(ItemId id, int stackSize) => new ItemDefinition(id, LootFamily.Consumables, stackSize);
+        private static ItemDefinition Consumable(ItemId id, int stackSize, double useSeconds = 0, int heals = 0) =>
+            new ItemDefinition(id, LootFamily.Consumables, stackSize, heals: heals, useSeconds: useSeconds);
 
         private static ItemDefinition Remnant(ItemId id) => new ItemDefinition(id, LootFamily.ChoirRemnants, stackSize: 5);
 

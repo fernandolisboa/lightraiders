@@ -9,7 +9,7 @@ namespace LightRaiders
     /// <summary>
     /// What every unit of the Choir shares: its rank, how it manifests, its orders (whom it hunts with, and where it
     /// goes until it notices someone), how it uses doors, and what happens when it dies. The server despawns it and,
-    /// by rank, leaves a Choir Remnant where it fell.
+    /// by rank, leaves a Choir Remnant and a Relic where it fell.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class ChoirUnit : NetworkBehaviour
@@ -210,14 +210,15 @@ namespace LightRaiders
             // A reinforcement's points were never spent, so there are none to hold back.
             if (!IsReinforcement && base.NetworkManager.TryGetComponent(out EscalationDirector director))
                 director.ServerUnitDied(_rank);
-            if (RemnantRules.Drops(_rank, _random))
-                DropRemnant();
+            foreach (ItemStack item in LootRules.Corpse(_rank, _random))
+                Drop(item.Id);
             Despawn();
         }
 
-        private void DropRemnant()
+        private void Drop(ItemId item)
         {
             NetworkObject remnant = base.NetworkManager.GetPooledInstantiated(_remnantPrefab, transform.position, Quaternion.identity, true);
+            remnant.GetComponent<ChoirRemnant>().ServerInit(item);
             LayerMember.StampBeforeSpawn(remnant, LayerMember.ServerLayerOf(this));
             base.ServerManager.Spawn(remnant);
         }

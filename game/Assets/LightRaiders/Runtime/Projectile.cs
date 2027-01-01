@@ -18,13 +18,14 @@ namespace LightRaiders
     {
         // 2.4x Raider MoveSpeed (5): reads as a shot, yet 0.4 m/tick at 30Hz stays smooth under the default 2-tick interpolation.
         public const float Speed = 12f;
-        // 18 m range (Speed * 1.5s) ~ crosses half the 40x40 arena; 45 ticks - short enough for a fast despawn test.
-        public const float LifetimeSeconds = 1.5f;
+        // 1.5s at Speed ~ crosses half the 40x40 arena; 45 ticks - short enough for a fast despawn test.
+        public const float DefaultRangeMeters = 18f;
 
         /// <summary>Server tick at spawn. Server-side value only (0 on client instances); tests read it from the server view.</summary>
         public uint SpawnTick { get; private set; }
 
         private uint _despawnAtTick;
+        private float _rangeMeters = DefaultRangeMeters;
 
         /* Reused across every projectile's per-tick cast. The sweep runs only in
          * the server OnTick handler (single-threaded, one instance at a time
@@ -47,8 +48,8 @@ namespace LightRaiders
         private float _unsweptDistance;
 
         /// <summary>Single source of truth for lifetime-in-ticks; tests use the same conversion.</summary>
-        public static uint LifetimeTicks(TimeManager timeManager)
-            => (uint)Mathf.CeilToInt(LifetimeSeconds * timeManager.TickRate);
+        public static uint LifetimeTicks(TimeManager timeManager, float rangeMeters = DefaultRangeMeters)
+            => (uint)Mathf.CeilToInt(rangeMeters / Speed * timeManager.TickRate);
 
         public override void OnStartServer()
         {
@@ -57,7 +58,7 @@ namespace LightRaiders
              * as "despawn immediately"). Unlike RaiderMovement's AimPoint
              * sentinel there is no window where a default is consumable. */
             SpawnTick = base.TimeManager.Tick;
-            _despawnAtTick = SpawnTick + LifetimeTicks(base.TimeManager);
+            _despawnAtTick = SpawnTick + LifetimeTicks(base.TimeManager, _rangeMeters);
             base.TimeManager.OnTick += TimeManager_OnTick;
         }
 
@@ -74,9 +75,12 @@ namespace LightRaiders
         /// <paramref name="unsweptDistance"/> is how far behind the spawn point the first
         /// sweep starts, so that a target closer than the muzzle is hit too.
         /// <paramref name="shooter"/> is whom the target blames for the damage.
+        /// <paramref name="rangeMeters"/> is how far it flies before it expires, to within a tick of travel.
         /// </summary>
-        public void ServerInitCombat(Side side, int damage, float unsweptDistance = 0f, NetworkObject shooter = null)
+        public void ServerInitCombat(
+            Side side, int damage, float unsweptDistance = 0f, NetworkObject shooter = null, float rangeMeters = DefaultRangeMeters)
         {
+            _rangeMeters = rangeMeters;
             _shooter = shooter;
             _side = side;
             _damage = damage;

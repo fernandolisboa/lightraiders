@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using FishNet.Component.Spawning;
 using FishNet.Managing;
 using FishNet.Managing.Object;
 using FishNet.Object;
 using FishNet.Transporting.Tugboat;
+using LightRaiders.Core;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
@@ -290,6 +292,24 @@ namespace LightRaiders.Tests
             }
 
             return null;
+        }
+
+        /// <summary>A loadout for RaiderInventory.ServerLoad: a tier 1 Shield, and these from the first carried slot on.</summary>
+        public static ItemStack[] Carrying(params ItemStack[] carried)
+        {
+            ItemStack[] slots = new ItemStack[InventorySlots.Count];
+            slots[InventorySlots.Shield] = new ItemStack(ItemId.ShieldTier1);
+            carried.CopyTo(slots, InventorySlots.FirstCarried);
+            return slots;
+        }
+
+        /// <summary>Server: puts a Relic in the Raider's Relic slot, keeping the rest of what they have.</summary>
+        public static void Wear(NetworkObject serverRaider, ItemId relic)
+        {
+            RaiderInventory inventory = serverRaider.GetComponent<RaiderInventory>();
+            ItemStack[] slots = inventory.Slots.ToArray();
+            slots[InventorySlots.Relic] = new ItemStack(relic);
+            inventory.ServerLoad(slots);
         }
 
         public static float PlanarDistance(Vector3 a, Vector3 b)

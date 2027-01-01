@@ -17,7 +17,11 @@ namespace LightRaiders.Core
         NotWearable,
         WrongSlot,
         SafePocketForbids,
-        BackpackTooSmall
+        BackpackTooSmall,
+        NoRoom,
+        /// <summary>Somebody else was faster, or something else lies there now.</summary>
+        AlreadyTaken,
+        OutOfReach
     }
 
     /// <summary>
@@ -38,16 +42,41 @@ namespace LightRaiders.Core
         public int CarriedSlots => CarriedSlotsWith(_slots[InventorySlots.Backpack]);
 
         /// <summary>How many are carried or in the Safe Pocket. What is worn does not count.</summary>
-        public int CountOf(ItemId id)
+        public int CountOf(ItemId id) => CountOf(_slots, id);
+
+        /// <summary>The same count over a copy of the slots, which may be empty.</summary>
+        public static int CountOf(IReadOnlyList<ItemStack> slots, ItemId id)
         {
             int count = 0;
-            for (int i = InventorySlots.FirstSafePocket; i < InventorySlots.Count; i++)
+            for (int i = InventorySlots.FirstSafePocket; i < slots.Count; i++)
             {
-                if (_slots[i].Id == id)
-                    count += _slots[i].Count;
+                if (slots[i].Id == id)
+                    count += slots[i].Count;
             }
 
             return count;
+        }
+
+        /// <summary>How many items of a family are carried or in the Safe Pocket, over a copy of the slots.</summary>
+        public static int CountOf(IReadOnlyList<ItemStack> slots, LootFamily family)
+        {
+            int count = 0;
+            for (int i = InventorySlots.FirstSafePocket; i < slots.Count; i++)
+            {
+                if (ItemCatalog.TryGet(slots[i].Id, out ItemDefinition item) && item.Family == family)
+                    count += slots[i].Count;
+            }
+
+            return count;
+        }
+
+        /// <summary>Whether <see cref="Add"/> would take the whole stack.</summary>
+        public bool HasRoomFor(ItemStack stack)
+        {
+            if (!StackRules.IsValid(stack))
+                throw new ArgumentException($"Not an item: {stack}", nameof(stack));
+
+            return StackRules.Room(_slots, InventorySlots.FirstCarried, CarriedSlots, stack) >= stack.Count;
         }
 
         /// <summary>Picks up into the carried slots, never wearing or pocketing. Returns what did not fit.</summary>
@@ -77,6 +106,9 @@ namespace LightRaiders.Core
             return refusal;
         }
 
+        /// <summary>Removes a whole stack, however many there are.</summary>
+        public Refusal TakeAll(int slot, out ItemStack taken) => Take(slot, Exists(slot) ? _slots[slot].Count : 0, out taken);
+
         /// <summary>
         /// Consumes from the carried slots before the Safe Pocket, free stacks first. All or nothing, and never what
         /// can be worn.
@@ -91,6 +123,34 @@ namespace LightRaiders.Core
             Use(InventorySlots.FirstSafePocket, InventorySlots.SafePocketSize, id, isFree: true, ref count);
             Use(InventorySlots.FirstSafePocket, InventorySlots.SafePocketSize, id, isFree: false, ref count);
             return true;
+        }
+
+        /// <summary>Spends one round from the magazine of the gun in a slot, if it has any.</summary>
+        public bool TrySpendRound(int slot)
+        {
+            if (!Exists(slot) || _slots[slot].Rounds == 0)
+                return false;
+
+            _slots[slot] = _slots[slot].WithRounds(_slots[slot].Rounds - 1);
+            return true;
+        }
+
+        /// <summary>
+        /// Fills the magazine of the gun in a slot with ammo from this inventory, as far as there is any. Returns how
+        /// many rounds went in.
+        /// </summary>
+        public int Reload(int slot)
+        {
+            if (!Exists(slot) || !WeaponCatalog.TryGet(_slots[slot].Id, out WeaponDefinition weapon))
+                return 0;
+
+            ItemStack gun = _slots[slot];
+            int rounds = Math.Min(ItemCatalog.Get(gun.Id).Magazine - gun.Rounds, CountOf(weapon.Ammo));
+            if (!TryUse(weapon.Ammo, rounds))
+                return 0;
+
+            _slots[slot] = gun.WithRounds(gun.Rounds + rounds);
+            return rounds;
         }
 
         /// <summary>Into an empty slot, or onto a matching stack as far as there is room.</summary>
@@ -112,6 +172,13 @@ namespace LightRaiders.Core
                 return Refusal.StackFull;
 
             return Apply(from, source.WithCount(source.Count - moved), to, target.WithCount(target.Count + moved));
+        }
+
+        /// <summary>Puts an item where another may be: a <see cref="Move"/>, or a trade if the two don't stack.</summary>
+        public Refusal Place(int from, int to)
+        {
+            Refusal refusal = Move(from, to);
+            return refusal == Refusal.Occupied ? Swap(from, to) : refusal;
         }
 
         /// <summary>Part of a stack into an empty slot.</summary>
@@ -225,7 +292,8 @@ namespace LightRaiders.Core
             return true;
         }
 
-        private static int CarriedSlotsWith(ItemStack backpack) =>
+        /// <summary>How many carried slots there are with this backpack, or with an empty stack for none.</summary>
+        public static int CarriedSlotsWith(ItemStack backpack) =>
             backpack.IsEmpty ? InventorySlots.BaseCarried : ItemCatalog.Get(backpack.Id).CarriedSlots;
 
         private static Refusal CheckSlot(int slot, ItemStack stack)
