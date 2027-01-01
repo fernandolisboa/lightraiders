@@ -4,6 +4,7 @@ using FishNet.Managing;
 using FishNet.Managing.Timing;
 using FishNet.Object;
 using FishNet.Transporting;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -149,14 +150,17 @@ namespace LightRaiders
             }
         }
 
-        private void DropLootBag(Vector3 position, int layer)
+        /// <summary>Server: leaves a bag with these items on the ground.</summary>
+        public void DropLootBag(Vector3 position, int layer, params ItemStack[] items)
         {
             if (_lootBagPrefab == null)
                 return;
 
             NetworkObject nob = _networkManager.GetPooledInstantiated(_lootBagPrefab, position, Quaternion.identity, true);
-            // The bag stays where the Raider fell - in that Raider's Layer (ADR-0008).
+            // The bag stays in the Layer of the Raider who left it (ADR-0008).
             LayerMember.StampBeforeSpawn(nob, layer);
+            foreach (ItemStack item in items)
+                nob.GetComponent<LootHolder>().ServerAdd(item);
             _networkManager.ServerManager.Spawn(nob);
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
 using LightRaiders.Core;
@@ -10,6 +11,7 @@ namespace LightRaiders
     /// <summary>
     /// What a Raider carries (#87). The server holds the inventory and applies the core's rules to it; only the owner
     /// receives the slots, so on any other client they are empty. The worn Shield sets the size of the Raider's Shield.
+    /// The owner changes it only by asking (#89): a request is applied whole, or refused and answered with the reason.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class RaiderInventory : NetworkBehaviour
@@ -19,6 +21,12 @@ namespace LightRaiders
         /// <summary>Server only.</summary>
         private Inventory _inventory;
         private Health _health;
+
+        /// <summary>Owner: whether the inventory screen is open. The Raider can't fire or turn meanwhile.</summary>
+        public bool IsScreenOpen { get; internal set; }
+
+        /// <summary>Owner: the server refused a request, and nothing changed.</summary>
+        public event Action<Refusal> Refused;
 
         /// <summary>The slots of <see cref="InventorySlots"/>, on the server and the owner.</summary>
         public IReadOnlyList<ItemStack> Slots => _slots;
@@ -71,18 +79,59 @@ namespace LightRaiders
             return true;
         }
 
+        /// <summary>Owner: puts one slot's item in another slot, trading places if something else is there.</summary>
+        [ServerRpc]
+        public void RequestMove(int from, int to) => Finish(_inventory.Place(from, to));
+
+        /// <summary>Owner: wears an item.</summary>
+        [ServerRpc]
+        public void RequestEquip(int slot) => Finish(_inventory.Equip(slot));
+
+        /// <summary>Owner: drops part or all of a stack into the bag in reach, or into a new one.</summary>
+        [ServerRpc]
+        public void RequestDrop(int slot, int count)
+        {
+            Refusal refusal = _inventory.Take(slot, count, out ItemStack dropped);
+            if (refusal == Refusal.None)
+                PutDown(dropped);
+            Finish(refusal);
+        }
+
+        /// <summary>Owner: takes what is in one slot of a <see cref="LootHolder"/>, where the owner saw this item.</summary>
+        [ServerRpc]
+        public void RequestTake(NetworkObject from, int slot, ItemId item)
+        {
+            // Whoever took the last item made the bag go away.
+            Finish(from != null && from.TryGetComponent(out LootHolder holder)
+                ? holder.ServerTake(this, _inventory, slot, item)
+                : Refusal.AlreadyTaken);
+        }
+
+        private void PutDown(ItemStack dropped)
+        {
+            LootHolder bag = LootHolder.FindInReach(this, holder => holder.TryGetComponent(out LootBag _));
+            if (bag != null)
+                bag.ServerAdd(dropped);
+            else
+                base.NetworkManager.GetComponent<RaiderRespawner>().DropLootBag(transform.position, LayerMember.ServerLayerOf(this), dropped);
+        }
+
+        private void Finish(Refusal refusal)
+        {
+            if (refusal == Refusal.None)
+                Publish();
+            else
+                TargetRefuse(base.Owner, refusal);
+        }
+
+        [TargetRpc]
+        private void TargetRefuse(NetworkConnection owner, Refusal refusal) => Refused?.Invoke(refusal);
+
         private void Publish()
         {
-            IReadOnlyList<ItemStack> slots = _inventory.Slots;
-            for (int i = 0; i < slots.Count; i++)
-            {
-                if (i == _slots.Count)
-                    _slots.Add(slots[i]);
-                else if (_slots[i] != slots[i])
-                    _slots[i] = slots[i];
-            }
+            SlotReplication.Mirror(_slots, _inventory.Slots);
 
-            ItemStack shield = slots[InventorySlots.Shield];
+            ItemStack shield = _inventory.Slots[InventorySlots.Shield];
             _health.ServerSetMaxShield(shield.IsEmpty ? 0 : ItemCatalog.Get(shield.Id).ShieldPoints);
         }
     }

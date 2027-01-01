@@ -116,7 +116,7 @@ namespace LightRaiders
 
             if (tick.Reset)
             {
-                ClearChoir();
+                ClearGround();
                 foreach (NetworkObject site in Spawned<ExfilSite>())
                     site.GetComponent<ExfilSite>().ServerCancelCall();
                 ExtractionService extraction = ExtractionService.Of(_networkManager);
@@ -177,7 +177,7 @@ namespace LightRaiders
             return inPlay;
         }
 
-        private void ClearChoir()
+        private void ClearGround()
         {
             // Collected first: despawning changes the spawned collection.
             foreach (NetworkObject unit in Spawned<ChoirUnit>())
@@ -185,6 +185,8 @@ namespace LightRaiders
             // What the last raid left on the ground goes with it.
             foreach (NetworkObject remnant in Spawned<ChoirRemnant>())
                 _networkManager.ServerManager.Despawn(remnant);
+            foreach (NetworkObject bag in Spawned<LootBag>())
+                _networkManager.ServerManager.Despawn(bag);
         }
 
         /// <summary>Everything on the server with a component of this type.</summary>

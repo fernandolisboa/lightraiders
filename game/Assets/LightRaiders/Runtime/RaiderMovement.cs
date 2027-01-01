@@ -32,6 +32,7 @@ namespace LightRaiders
         private IRaiderIntentProvider _intentProvider;
         private RaiderWeapon _weapon;
         private RaiderItemUse _itemUse;
+        private RaiderInventory _inventory;
 
         private float _verticalVelocity;
 
@@ -73,10 +74,12 @@ namespace LightRaiders
             public bool Interact;
             public bool UseShieldCell;
             public bool Heal;
+            /// <summary>The owner is looking at the inventory (#89): walk, but don't turn or fire.</summary>
+            public bool InventoryOpen;
 
             private uint _tick;
 
-            public ReplicateData(RaiderIntent intent)
+            public ReplicateData(RaiderIntent intent, bool inventoryOpen)
             {
                 Move = intent.Move;
                 AimPoint = intent.AimPoint;
@@ -84,6 +87,7 @@ namespace LightRaiders
                 Interact = intent.Interact;
                 UseShieldCell = intent.UseShieldCell;
                 Heal = intent.Heal;
+                InventoryOpen = inventoryOpen;
                 _tick = 0;
             }
 
@@ -167,7 +171,8 @@ namespace LightRaiders
 
             _intentProvider ??= GetComponent<IRaiderIntentProvider>();
             RaiderIntent intent = _intentProvider != null ? _intentProvider.GetIntent() : _neutralIntent;
-            return new ReplicateData(intent);
+            _inventory ??= GetComponent<RaiderInventory>();
+            return new ReplicateData(intent, _inventory != null && _inventory.IsScreenOpen);
         }
 
         public override void CreateReconcile()
@@ -197,7 +202,7 @@ namespace LightRaiders
 
             /* Facing before motion for readability (ADR-0001 decoupling). Runs on
              * owner + server + spectators so aim is observed everywhere. */
-            if (hasInput)
+            if (hasInput && !rd.InventoryOpen)
                 ApplyFacing(rd.AimPoint);
             Move(hasInput ? rd.Move : Vector2.zero, delta);
 
@@ -233,7 +238,7 @@ namespace LightRaiders
             {
                 _weapon ??= GetComponent<RaiderWeapon>();
                 if (_weapon != null)
-                    _weapon.TryFireOnServer(rd.FirePressed);
+                    _weapon.TryFireOnServer(rd.FirePressed && !rd.InventoryOpen);
             }
         }
 
