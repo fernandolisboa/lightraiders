@@ -574,13 +574,22 @@ namespace LightRaiders.Tests
             Inventory full = With(Rings(First, 6));
             Inventory oneShort = With(Rings(First, 5, (First + 5, Of(ItemId.PowerRemnant, 4))));
 
-            Assert.That(full.HasRoomFor(Of(ItemId.PowerRemnant)), Is.False);
-            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant)), Is.True);
-            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant, 2)), Is.False);
-            Assert.That(oneShort.HasRoomFor(Of(ItemId.HeraldRemnant)), Is.False);
-            Assert.That(oneShort.HasRoomFor(Of(ItemId.PowerRemnant, isFree: true)), Is.False);
-            Assert.That(new Inventory().HasRoomFor(Of(ItemId.PowerRemnant, 30)), Is.True);
-            Assert.That(new Inventory().HasRoomFor(Of(ItemId.PowerRemnant, 31)), Is.False);
+            AssertRoom(full, Of(ItemId.PowerRemnant), false);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant), true);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant, 2), false);
+            AssertRoom(oneShort, Of(ItemId.HeraldRemnant), false);
+            AssertRoom(oneShort, Of(ItemId.PowerRemnant, isFree: true), false);
+            AssertRoom(new Inventory(), Of(ItemId.PowerRemnant, 30), true);
+            AssertRoom(new Inventory(), Of(ItemId.PowerRemnant, 31), false);
+        }
+
+        private static void AssertRoom(Inventory inventory, ItemStack stack, bool expected)
+        {
+            Assert.That(inventory.HasRoomFor(stack), Is.EqualTo(expected), stack.ToString());
+
+            // Add changes what it is given, so it runs on a copy.
+            Assert.That(Inventory.TryRestore(inventory.Slots, out Inventory copy), Is.True);
+            Assert.That(copy.Add(stack).IsEmpty, Is.EqualTo(expected), $"Add disagrees on {stack}.");
         }
 
         [Test]

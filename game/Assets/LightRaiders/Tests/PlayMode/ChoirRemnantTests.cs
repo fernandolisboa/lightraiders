@@ -133,7 +133,7 @@ namespace LightRaiders.Tests
         [UnityTest]
         public IEnumerator WithNoRoom_ItStaysOnTheGround_UntilSomeoneHasRoom()
         {
-            NetworkManager server = StartServer(new Vector3(-0.3f, 1f, 0f), new Vector3(0.9f, 1f, 0f));
+            NetworkManager server = StartServer(new Vector3(-0.5f, 1f, 0f), new Vector3(0.7f, 1f, 0f));
             Player nearest = new Player();
             yield return AddPlayer(server, 1, nearest);
             Player other = new Player();
