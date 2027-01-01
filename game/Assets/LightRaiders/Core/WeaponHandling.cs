@@ -79,9 +79,10 @@ namespace LightRaiders.Core
         public bool TryFire(IReadOnlyList<ItemStack> slots, uint tick, out WeaponDefinition weapon)
         {
             ItemStack gun = slots[Slot];
-            if (!WeaponCatalog.TryGet(gun.Id, out weapon) || IsReloading || tick < _nextShotTick)
-                return false;
-            if (weapon.Overheats ? weapon.IsOverheated(gun.Heat, tick, _ticksPerSecond) : gun.Rounds == 0)
+            if (!WeaponCatalog.TryGet(gun.Id, out weapon)
+                || !weapon.CanFire(gun, tick, _ticksPerSecond)
+                || IsReloading
+                || tick < _nextShotTick)
                 return false;
 
             // A shot less than a tick late keeps the rhythm of the one before it.

@@ -49,12 +49,16 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void OnlyTheBoltCaster_Bursts_TwoMetersWide_AndTheBeamLastsThreeSeconds()
+        public void OnlyTheBoltCaster_Bursts_WithinTwoMeters()
         {
             Assert.That(
                 WeaponCatalog.All.Where(weapon => weapon.BurstMeters > 0).Select(weapon => (weapon.Id, weapon.BurstMeters)),
                 Is.EqualTo(new[] { (ItemId.BoltCaster, 2f) }));
+        }
 
+        [Test]
+        public void TheBeam_LastsThreeSeconds()
+        {
             WeaponDefinition beam = WeaponCatalog.Get(ItemId.BeamProjector);
             Assert.That(beam.ShotsToOverheat / beam.ShotsPerSecond, Is.EqualTo(3));
         }

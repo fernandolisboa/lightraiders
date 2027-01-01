@@ -124,21 +124,15 @@ namespace LightRaiders.Core
         /// </summary>
         public bool TrySpendShot(int slot, uint tick, int ticksPerSecond)
         {
-            if (!Exists(slot) || !WeaponCatalog.TryGet(_slots[slot].Id, out WeaponDefinition weapon))
+            if (!Exists(slot)
+                || !WeaponCatalog.TryGet(_slots[slot].Id, out WeaponDefinition weapon)
+                || !weapon.CanFire(_slots[slot], tick, ticksPerSecond))
                 return false;
 
             ItemStack gun = _slots[slot];
-            if (weapon.Overheats)
-            {
-                if (weapon.IsOverheated(gun.Heat, tick, ticksPerSecond))
-                    return false;
-                _slots[slot] = gun.WithHeat(weapon.HeatAfterShot(gun.Heat, tick, ticksPerSecond));
-                return true;
-            }
-
-            if (gun.Rounds == 0)
-                return false;
-            _slots[slot] = gun.WithRounds(gun.Rounds - 1);
+            _slots[slot] = weapon.Overheats
+                ? gun.WithHeat(weapon.HeatAfterShot(gun.Heat, tick, ticksPerSecond))
+                : gun.WithRounds(gun.Rounds - 1);
             return true;
         }
 

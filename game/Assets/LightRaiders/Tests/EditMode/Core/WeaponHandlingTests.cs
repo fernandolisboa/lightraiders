@@ -295,22 +295,19 @@ namespace LightRaiders.Tests
             Assert.That(beam.HeatAt(new WeaponHeat(0.5f, 1000), 990, TicksPerSecond), Is.EqualTo(0.5f));
         }
 
-        /// <summary>The issue asks how many projectiles a second three Raiders with beams make (#94).</summary>
+        /// <summary>Each shot is a projectile for every client, so this bounds the beam's traffic (#94).</summary>
         [Test]
-        public void ThreeBeams_MakeAtMost36ProjectilesASecond()
+        public void ABeam_FiresAtMostTwelveShotsInAnySecond()
         {
-            const int raiders = 3;
             const int seconds = 60;
             Arrange((0, Gun(ItemId.BeamProjector, 0)));
             bool[] shots = Enumerable.Range(0, seconds * TicksPerSecond).Select(_ => Tick(fire: true)).ToArray();
 
-            int busiest = Enumerable.Range(0, shots.Length - TicksPerSecond)
+            int busiest = Enumerable.Range(0, shots.Length - TicksPerSecond + 1)
                 .Max(start => shots.Skip(start).Take(TicksPerSecond).Count(fired => fired));
-            double average = (double)shots.Count(fired => fired) / seconds;
 
-            TestContext.WriteLine($"{raiders} beams: {raiders * busiest} a second at most, {raiders * average:0.0} on average.");
-            Assert.That(raiders * busiest, Is.EqualTo(36));
-            Assert.That(raiders * average, Is.LessThan(18));
+            Assert.That(busiest, Is.EqualTo(12));
+            Assert.That((double)shots.Count(fired => fired) / seconds, Is.EqualTo(5.4).Within(0.2), "The average of a held trigger.");
         }
 
         [Test]

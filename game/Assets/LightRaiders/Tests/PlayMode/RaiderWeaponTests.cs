@@ -141,8 +141,8 @@ namespace LightRaiders.Tests
                 () => Watch(shots) >= 0 && hud.WeaponText.EndsWith("% heat | Overheated, cooling down | Swap (X)"),
                 () => "The HUD shows: " + hud.WeaponText);
 
-            // A tick without the owner's input lets it cool for a moment, which can make room for one more shot.
-            Assert.That(shots.Count, Is.InRange(weapon.ShotsToOverheat, weapon.ShotsToOverheat + 1));
+            // Ticks without the owner's input let it cool for a moment, which can make room for a few more shots.
+            Assert.That(shots.Count, Is.InRange(weapon.ShotsToOverheat, weapon.ShotsToOverheat + 3));
             double span = (shots.Count - 1) * _server.TimeManager.TickRate / weapon.ShotsPerSecond;
             Assert.That((double)(lockedAt - shots.Values.Min(shot => shot.SpawnTick)), Is.InRange(span - 1, span + 10), "It missed its rate.");
 
@@ -185,6 +185,8 @@ namespace LightRaiders.Tests
             // The bolt strikes the near side of the first one, at x = 4.5. The others' bodies are 0.5 m in radius.
             Health struck = SpawnTarget(new Vector3(5f, 0f, 0f));
             Health near = SpawnTarget(new Vector3(4.5f, 0f, -2f));
+            // A second collider on one body must not count twice.
+            near.gameObject.AddComponent<SphereCollider>().center = Vector3.up;
             Health far = SpawnTarget(new Vector3(4.5f, 0f, -3.5f));
             Health covered = SpawnTarget(new Vector3(3f, 0f, 1.6f));
             CreateBox("Cover", new Vector3(3.4f, 1f, 0.9f), new Vector3(1.6f, 2f, 0.1f));

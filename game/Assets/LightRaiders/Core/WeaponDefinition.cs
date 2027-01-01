@@ -47,7 +47,7 @@ namespace LightRaiders.Core
         /// <summary>How many shots at the full rate take a cold gun to full heat; 0 for a gun that spends rounds.</summary>
         public int ShotsToOverheat { get; }
 
-        /// <summary>From full heat to cold.</summary>
+        /// <summary>From full heat to cold, once it starts to cool (<see cref="HeatAt"/>).</summary>
         public double CoolSeconds { get; }
 
         /// <summary>A hit also damages everything hostile this close to it; 0 for a gun that hits only what it strikes.</summary>
@@ -73,6 +73,10 @@ namespace LightRaiders.Core
         /// <summary>Whether it reached full heat and is not cold again yet.</summary>
         public bool IsOverheated(WeaponHeat heat, uint tick, int ticksPerSecond) =>
             heat.Level >= WeaponHeat.Full && HeatAt(heat, tick, ticksPerSecond) > 0;
+
+        /// <summary>Whether this gun, as it is, can pay for a shot: it has a round, or is not overheated.</summary>
+        public bool CanFire(ItemStack gun, uint tick, int ticksPerSecond) =>
+            Overheats ? !IsOverheated(gun.Heat, tick, ticksPerSecond) : gun.Rounds > 0;
 
         public WeaponHeat HeatAfterShot(WeaponHeat heat, uint tick, int ticksPerSecond)
         {
