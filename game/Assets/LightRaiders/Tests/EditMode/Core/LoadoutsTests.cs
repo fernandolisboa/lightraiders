@@ -20,14 +20,18 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void TheTestLoadout_AddsShieldCells_BandagesAndAHatchKey_ToTheFreeKit()
+        public void TheTestLoadout_AddsALoadedSmg_ShieldCells_BandagesAndAHatchKey_ToTheFreeKit()
         {
             Assert.That(Inventory.TryRestore(Loadouts.Test, out Inventory loadout), Is.True);
 
             Assert.That(loadout.Slots.Where(stack => stack.IsFree), Is.EquivalentTo(Loadouts.FreeKit.Where(stack => !stack.IsEmpty)));
             Assert.That(
                 loadout.Slots.Where(stack => !stack.IsEmpty && !stack.IsFree),
-                Is.EquivalentTo(new[] { new ItemStack(ItemId.ShieldCell, 3), new ItemStack(ItemId.Bandage, 2), new ItemStack(ItemId.HatchKey) }));
+                Is.EquivalentTo(new[]
+                {
+                    new ItemStack(ItemId.Smg, rounds: 30), new ItemStack(ItemId.ShieldCell, 3), new ItemStack(ItemId.Bandage, 2),
+                    new ItemStack(ItemId.HatchKey)
+                }));
         }
     }
 }
