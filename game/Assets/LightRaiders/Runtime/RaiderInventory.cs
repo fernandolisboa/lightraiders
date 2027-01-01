@@ -71,6 +71,23 @@ namespace LightRaiders
             return true;
         }
 
+        /// <summary>Server: spends one round from the magazine of the gun in a slot, if it has any.</summary>
+        public bool ServerTrySpendRound(int slot)
+        {
+            if (!IsServerInitialized || !_inventory.TrySpendRound(slot))
+                return false;
+
+            Publish();
+            return true;
+        }
+
+        /// <summary>Server: fills the magazine of the gun in a slot with carried ammo, as far as there is any.</summary>
+        public void ServerReload(int slot)
+        {
+            if (IsServerInitialized && _inventory.Reload(slot) > 0)
+                Publish();
+        }
+
         private void Publish()
         {
             IReadOnlyList<ItemStack> slots = _inventory.Slots;

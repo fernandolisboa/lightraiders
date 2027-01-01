@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FishNet.Managing;
 using FishNet.Object;
 using LightRaiders.Core;
@@ -51,6 +52,34 @@ namespace LightRaiders
                     + " | Choir Remnants: " + inventory.CountOf(LootFamily.ChoirRemnants);
             }
         }
+
+        /// <summary>The gun in hand, its magazine and the ammo left for it. Empty without a Raider.</summary>
+        public string WeaponText
+        {
+            get
+            {
+                if (_owned == null)
+                    return string.Empty;
+                RaiderWeapon weapon = _owned.GetComponent<RaiderWeapon>();
+                ItemStack gun = weapon.InHand;
+                if (gun.IsEmpty)
+                    return "No weapon";
+
+                string text = NameOf(gun.Id);
+                if (WeaponCatalog.TryGet(gun.Id, out WeaponDefinition definition))
+                {
+                    text += ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
+                        + " | " + NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
+                }
+
+                return text + (weapon.IsReloading
+                    ? " | Reloading " + Mathf.RoundToInt(weapon.ReloadProgress * 100f) + "%"
+                    : " | Reload (R), swap (X)");
+            }
+        }
+
+        /// <summary>"Light Ammo" for LightAmmo.</summary>
+        private static string NameOf(ItemId id) => Regex.Replace(id.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
 
         private void Update()
         {
@@ -135,13 +164,15 @@ namespace LightRaiders
                 y += 22f;
             }
 
+            GUI.Label(new Rect(10f, y, 800f, 22f), WeaponText);
+            y += 22f;
             GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
             y += 22f;
 
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + (use.Item == ItemId.ShieldCell ? "Shield Cell" : use.Item.ToString())
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + NameOf(use.Item)
                     + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }

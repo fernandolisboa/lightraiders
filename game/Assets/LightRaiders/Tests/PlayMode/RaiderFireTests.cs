@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -255,18 +256,19 @@ namespace LightRaiders.Tests
 
             yield return _harness.SettleServerRaider(serverRaider);
 
-            uint cooldownTicks = RaiderWeapon.CooldownTicks(server.TimeManager);
+            // The Pistol's 7.5 ticks alternate between 7 and 8.
+            double ticksBetweenShots = server.TimeManager.TickRate / WeaponCatalog.Get(ItemId.Pistol).ShotsPerSecond;
             Assert.That(
-                cooldownTicks,
+                ticksBetweenShots,
                 Is.GreaterThanOrEqualTo(2),
-                "Precondition: cooldown below 2 ticks makes the spacing assert vacuous.");
+                "Precondition: a cooldown below 2 ticks makes the spacing assert vacuous.");
             Assert.That(
                 NetworkSessionHarness.CountProjectiles(server.ServerManager.Objects.Spawned),
                 Is.EqualTo(0),
                 "A projectile existed before any fire intent.");
 
             /* FirePressed arrives every tick (per-tick resend), so proving
-             * consecutive spawn spacing >= cooldown proves the ~7 intents
+             * consecutive spawn spacing >= cooldown proves the ~6 intents
              * inside each window produced zero spawns. Spacing is measured in
              * server-recorded spawn ticks: immune to editor stalls in both
              * directions (a wall-clock "count stayed 1" hold would be
@@ -305,7 +307,7 @@ namespace LightRaiders.Tests
                  * transport. */
                 Assert.That(
                     sortedSpawnTicks[i] - sortedSpawnTicks[i - 1],
-                    Is.InRange(cooldownTicks, cooldownTicks + 2),
+                    Is.InRange(System.Math.Floor(ticksBetweenShots), System.Math.Ceiling(ticksBetweenShots) + 2),
                     "Spawn spacing violates the cooldown (lower bound) or autofire stalled (upper bound).");
             }
         }
@@ -655,7 +657,7 @@ namespace LightRaiders.Tests
              * positive control proving the shots above are consumed by the wall,
              * not by anything intrinsic to the firing setup. The shot must fly
              * clean through the zone where those walls stood and only expire on
-             * lifetime (~17.6 m = Speed * (LifetimeSeconds - one tick)). */
+             * lifetime (~17.6 m = the range - one tick of travel). */
             const float obstacleZoneX = 6f;
 
             Assert.That(
