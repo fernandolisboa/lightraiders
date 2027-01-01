@@ -51,6 +51,7 @@ namespace LightRaiders.Editor
             WaygatePrefabGenerator.Generate();
             ExfilSitePrefabGenerator.Generate();
             HatchPrefabGenerator.Generate();
+            LootContainerPrefabGenerator.Generate();
 
             Scene scene;
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(SessionAssetPaths.BootstrapArenaScene) != null)

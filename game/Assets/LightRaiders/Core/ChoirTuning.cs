@@ -7,7 +7,7 @@ namespace LightRaiders.Core
     {
         public const int MaxEscalation = 100;
         public const int TimeRampEscalation = 80;
-        public const int TimeRampSeconds = 12 * 60;
+        public const int TimeRampSeconds = 20 * 60;
         public const int ExfilCallStep = 10;
         public const int HeraldSongStep = 5;
         public const int DebugJumpStep = 10;

@@ -27,6 +27,13 @@ namespace LightRaiders.Core
             StackRules.FillOrGrow(_slots, stack);
         }
 
+        /// <summary>Throws everything away. The slots stay, empty.</summary>
+        public void Clear()
+        {
+            for (int i = 0; i < _slots.Count; i++)
+                _slots[i] = default;
+        }
+
         /// <summary>
         /// Moves a stack into the carried slots, as far as there is room. <paramref name="item"/> is what the taker saw
         /// in the slot: if that is gone, they don't get what has replaced it.

@@ -15,7 +15,7 @@ namespace LightRaiders.Editor
     /// Per ADR-0008 every Layer lives in the one physics scene, its geometry placed
     /// far from every other Layer's so nothing can be seen or shot across.
     /// Idempotent like the arena: reruns rebuild the generated roots in place.
-    /// Also places the Waygate pair (#37), two Exfil sites (#38), three Hatches (#39), the patrol routes (#55)
+    /// Also places the Waygate pair (#37), two Exfil sites (#38), three Hatches (#39), the loot containers (#90), the patrol routes (#55)
     /// and the points where the Choir manifests (#58).
     /// </summary>
     public static class MatinsGenerator
@@ -78,6 +78,15 @@ namespace LightRaiders.Editor
          * of the district away from its Exfil site where it has one. */
         private static readonly Vector2[] HatchSlots = { new Vector2(0f, -15f), new Vector2(0f, 15f), new Vector2(0f, -15f) };
 
+        /* Loot containers (#90), in the numbers of PRD #82: 2 per district, 1-2 in a Small interior, 3-4 in a Large one
+         * and 3 in the Undercroft. An interior with an odd index uses one slot more than the minimum. Outside they hug
+         * the side walls, off the patrol routes; inside they sit in the corners and along the walls, away from the
+         * door; the Undercroft has one at each dead end and one between two stairs. Local XZ. */
+        private static readonly Vector2[] DistrictContainerSlots = { new Vector2(-18f, 5f), new Vector2(18f, -5f) };
+        private static readonly Vector2[] SmallContainerSlots = { new Vector2(-5f, 5f), new Vector2(5f, -2f) };
+        private static readonly Vector2[] LargeContainerSlots = { new Vector2(-10.5f, 10.5f), new Vector2(10.5f, 10.5f), new Vector2(10.5f, -4f), new Vector2(-10.5f, -4f) };
+        private static readonly Vector2[] UndercroftContainerSlots = { new Vector2(-58f, 2f), new Vector2(-20f, 2f), new Vector2(58f, 2f) };
+
         /* Patrol routes (#55): one per district, around the outside of its buildings. District-local XZ. */
         private static readonly Vector2[] PatrolWaypoints = { new Vector2(-16f, -16f), new Vector2(-16f, 16f), new Vector2(16f, 16f), new Vector2(16f, -16f) };
 
@@ -118,6 +127,8 @@ namespace LightRaiders.Editor
             public Transform[] ExfilPosts;
             /// <summary>The Hatches' posts (#39), one per district.</summary>
             public Transform[] HatchPosts;
+            /// <summary>The loot containers' posts (#90), in every Layer.</summary>
+            public Transform[] ContainerPosts;
             /// <summary>The Choir's patrol routes (#55), one per district and one in the Undercroft.</summary>
             public PatrolRoute[] PatrolRoutes;
             /// <summary>Where the Choir manifests (#58).</summary>
@@ -159,6 +170,7 @@ namespace LightRaiders.Editor
             BuildWaygateSpawner(networkManager, layout.WaygatePosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.ExfilSitePrefab, layout.ExfilPosts);
             BuildPostSpawner(networkManager, SessionAssetPaths.HatchPrefab, layout.HatchPosts);
+            BuildPostSpawner(networkManager, SessionAssetPaths.LootContainerPrefab, layout.ContainerPosts);
             ArenaSceneGenerator.BuildNavMesh(networkManager, layout.Root);
             BuildDirector(networkManager, layout.ManifestPoints);
             HudGenerator.BuildHud(networkManager);
@@ -200,6 +212,7 @@ namespace LightRaiders.Editor
             Transform[] waygatePosts = new Transform[2];
             List<Transform> exfilPosts = new List<Transform>();
             List<Transform> hatchPosts = new List<Transform>();
+            List<Transform> containerPosts = new List<Transform>();
             List<PatrolRoute> patrolRoutes = new List<PatrolRoute>();
             List<ManifestPoint> manifestPoints = new List<ManifestPoint>();
             int interiorIndex = 0;
@@ -214,7 +227,7 @@ namespace LightRaiders.Editor
                 for (int s = 0; s < InteriorsPerDistrict[d]; s++, interiorIndex++)
                 {
                     Door outside = BuildBuilding(districtGo.transform, BuildingSlots[s], "Building" + (s + 1), materials);
-                    Door inside = BuildInterior(root.transform, interiorIndex, materials);
+                    Door inside = BuildInterior(root.transform, interiorIndex, materials, containerPosts);
                     Door.Link(outside, inside);
                 }
 
@@ -237,18 +250,20 @@ namespace LightRaiders.Editor
                 if (System.Array.IndexOf(ExfilDistricts, d) >= 0)
                     exfilPosts.Add(CreatePost(districtGo.transform, "ExfilPost", ExfilSlot, Vector3.back));
                 hatchPosts.Add(CreatePost(districtGo.transform, "HatchPost", HatchSlots[d], Vector3.forward));
+                AddContainerPosts(districtGo.transform, DistrictContainerSlots, DistrictContainerSlots.Length, containerPosts);
 
                 AddPatrolledPoints(districtGo.transform, PatrolWaypoints, ManifestSlots, patrolRoutes, manifestPoints);
 
                 CreateBox(districtGo.transform, "Cover", new Vector3(0f, 0.75f, 6f), new Vector3(4f, 1.5f, 1f), materials.Wall);
             }
 
+            AddContainerPosts(undercroft.transform, UndercroftContainerSlots, UndercroftContainerSlots.Length, containerPosts);
             AddPatrolledPoints(undercroft.transform, UndercroftWaypoints, UndercroftManifestSlots, patrolRoutes, manifestPoints);
 
             return new Layout
             {
                 Root = root, SpawnPoints = spawnPoints.ToArray(), WaygatePosts = waygatePosts, ExfilPosts = exfilPosts.ToArray(),
-                HatchPosts = hatchPosts.ToArray(), PatrolRoutes = patrolRoutes.ToArray(), ManifestPoints = manifestPoints.ToArray()
+                HatchPosts = hatchPosts.ToArray(), ContainerPosts = containerPosts.ToArray(), PatrolRoutes = patrolRoutes.ToArray(), ManifestPoints = manifestPoints.ToArray()
             };
         }
 
@@ -264,6 +279,13 @@ namespace LightRaiders.Editor
                 point.Configure(route);
                 points.Add(point);
             }
+        }
+
+        /// <summary>Loot container posts on the first <paramref name="count"/> of a place's slots.</summary>
+        private static void AddContainerPosts(Transform parent, Vector2[] slots, int count, List<Transform> posts)
+        {
+            for (int i = 0; i < count; i++)
+                posts.Add(CreatePost(parent, "ContainerPost" + (i + 1), slots[i], Vector3.forward));
         }
 
         private static Transform CreatePost(Transform parent, string name, Vector2 slot, Vector3 facing)
@@ -422,7 +444,7 @@ namespace LightRaiders.Editor
         /// One enclosed room in its own Layer, far from everything else, with its
         /// Door on the south wall facing into the room.
         /// </summary>
-        private static Door BuildInterior(Transform mapRoot, int interiorIndex, Materials materials)
+        private static Door BuildInterior(Transform mapRoot, int interiorIndex, Materials materials, List<Transform> containerPosts)
         {
             bool large = IsLarge(interiorIndex);
             int layerId = FirstInteriorLayer + interiorIndex;
@@ -438,6 +460,9 @@ namespace LightRaiders.Editor
             CreateBox(interior.transform, "Cover1", new Vector3(half * 0.4f, 0.75f, half * 0.3f), new Vector3(2f, 1.5f, 2f), materials.Wall);
             if (large)
                 CreateBox(interior.transform, "Cover2", new Vector3(-half * 0.4f, 0.75f, half * 0.5f), new Vector3(3f, 1.5f, 1f), materials.Wall);
+
+            Vector2[] slots = large ? LargeContainerSlots : SmallContainerSlots;
+            AddContainerPosts(interior.transform, slots, slots.Length - 1 + interiorIndex % 2, containerPosts);
 
             Vector3 doorPos = new Vector3(0f, 0f, -half + DoorStandOff);
             return CreateDoor(interior.transform, "Door", doorPos, Vector3.forward, layerId, materials.Door);

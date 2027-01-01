@@ -8,6 +8,9 @@ namespace LightRaiders.Tests
     {
         private const double TickSeconds = 1.0 / 30;
 
+        /// <summary>How long Escalation takes to rise this much by time alone.</summary>
+        private static double SecondsToRise(int escalation) => (double)escalation * ChoirTuning.TimeRampSeconds / ChoirTuning.TimeRampEscalation;
+
         private static Raid RaidInProgress()
         {
             var raid = new Raid();
@@ -43,7 +46,7 @@ namespace LightRaiders.Tests
         {
             Raid raid = RaidInProgress();
 
-            for (int second = 0; second < 6 * 60; second++)
+            for (int second = 0; second < SecondsToRise(40); second++)
                 raid.Tick(1, inPlay: 1, waiting: 0);
 
             Assert.That(raid.Escalation, Is.EqualTo(40f).Within(0.001f));
@@ -53,9 +56,9 @@ namespace LightRaiders.Tests
         public void Raid_DoesNotReset_WhileItsOnlyRaiderWaitsToRespawn()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(90, inPlay: 1, waiting: 0);
+            raid.Tick(SecondsToRise(10), inPlay: 1, waiting: 0);
 
-            RaidTick tick = raid.Tick(90, inPlay: 0, waiting: 1);
+            RaidTick tick = raid.Tick(SecondsToRise(10), inPlay: 0, waiting: 1);
 
             Assert.That(tick.Reset, Is.False);
             Assert.That(raid.Escalation, Is.EqualTo(20f).Within(0.001f));
@@ -65,7 +68,7 @@ namespace LightRaiders.Tests
         public void Raid_ResetsOnce_WhenNoRaiderIsLeft()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(90, inPlay: 1, waiting: 0);
+            raid.Tick(SecondsToRise(10), inPlay: 1, waiting: 0);
 
             Assert.That(raid.Tick(TickSeconds, inPlay: 0, waiting: 0).Reset, Is.True);
             Assert.That(raid.InProgress, Is.False);
@@ -78,7 +81,7 @@ namespace LightRaiders.Tests
         public void Rejoin_AfterAReset_StartsANewRaidAtZero()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(90, inPlay: 1, waiting: 0);
+            raid.Tick(SecondsToRise(10), inPlay: 1, waiting: 0);
             raid.Tick(TickSeconds, inPlay: 0, waiting: 0);
 
             raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
@@ -91,7 +94,7 @@ namespace LightRaiders.Tests
         public void LateJoiner_EntersTheRaidInProgress()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(90, inPlay: 1, waiting: 0);
+            raid.Tick(SecondsToRise(10), inPlay: 1, waiting: 0);
             int soloBudget = raid.Budget;
 
             RaidTick tick = raid.Tick(TickSeconds, inPlay: 2, waiting: 0);
@@ -107,7 +110,7 @@ namespace LightRaiders.Tests
             Raid raid = RaidInProgress();
             var unlocked = new List<ChoirRank>();
 
-            for (int second = 0; second < 20 * 60; second++)
+            for (int second = 0; second < ChoirTuning.TimeRampSeconds; second++)
                 unlocked.AddRange(raid.Tick(1, inPlay: 1, waiting: 0).Unlocked);
 
             Assert.That(unlocked, Is.EqualTo(new[] { ChoirRank.Herald, ChoirRank.Dominion }));
@@ -117,18 +120,18 @@ namespace LightRaiders.Tests
         public void Ranks_UnlockAgain_InTheNextRaid()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(200, inPlay: 1, waiting: 0);
+            raid.Tick(SecondsToRise(22), inPlay: 1, waiting: 0);
             raid.Tick(TickSeconds, inPlay: 0, waiting: 0);
             raid.Tick(TickSeconds, inPlay: 1, waiting: 0);
 
-            Assert.That(raid.Tick(200, inPlay: 1, waiting: 0).Unlocked, Is.EqualTo(new[] { ChoirRank.Herald }));
+            Assert.That(raid.Tick(SecondsToRise(22), inPlay: 1, waiting: 0).Unlocked, Is.EqualTo(new[] { ChoirRank.Herald }));
         }
 
         [Test]
         public void Death_IsFinalFromTheFirstThroneOn_UntilTheNextRaid()
         {
             Raid raid = RaidInProgress();
-            raid.Tick(12 * 60, inPlay: 1, waiting: 0);
+            raid.Tick(ChoirTuning.TimeRampSeconds, inPlay: 1, waiting: 0);
             Assert.That(raid.Escalation, Is.GreaterThanOrEqualTo(80f));
             Assert.That(raid.DeathIsFinal, Is.False, "the Throne has not manifested yet");
 

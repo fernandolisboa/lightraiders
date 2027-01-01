@@ -63,6 +63,14 @@ namespace LightRaiders
                 Publish();
         }
 
+        /// <summary>Server: throws away everything it holds.</summary>
+        public void ServerClear()
+        {
+            _pile.Clear();
+            if (IsServerInitialized)
+                Publish();
+        }
+
         /// <summary>Server: moves what fits of one stack into the inventory of a Raider in reach.</summary>
         internal Refusal ServerTake(NetworkBehaviour raider, Inventory inventory, int slot, ItemId item)
         {
