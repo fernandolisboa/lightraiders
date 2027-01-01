@@ -2,6 +2,7 @@ using FishNet.Object;
 using FishNet.Object.Prediction;
 using FishNet.Transporting;
 using FishNet.Utility.Template;
+using LightRaiders.Core;
 using UnityEngine;
 
 namespace LightRaiders
@@ -74,6 +75,8 @@ namespace LightRaiders
             public bool Interact;
             public bool UseShieldCell;
             public bool Heal;
+            public bool Reload;
+            public bool SwapWeapon;
 
             private uint _tick;
 
@@ -85,6 +88,8 @@ namespace LightRaiders
                 Interact = intent.Interact;
                 UseShieldCell = intent.UseShieldCell;
                 Heal = intent.Heal;
+                Reload = intent.Reload;
+                SwapWeapon = intent.SwapWeapon;
                 _tick = 0;
             }
 
@@ -236,13 +241,16 @@ namespace LightRaiders
              * cooldown, and the muzzle origin from the authoritative transform.
              * FirePressed travels in the replicate but is never acted on by the
              * predicting owner/spectator — no client-predicted projectiles. The
-             * per-Raider cooldown (RaiderWeapon) makes a repeated server-side call
-             * within a tick idempotent. */
+             * time between shots (RaiderWeapon) makes a repeated server-side call
+             * within a tick idempotent. Reloading and swapping (#88) go the same way. */
             if (IsServerInitialized && hasInput)
             {
                 _weapon ??= GetComponent<RaiderWeapon>();
                 if (_weapon != null)
+                {
+                    _weapon.ServerHandleWeaponIntent(rd.Reload, rd.SwapWeapon);
                     _weapon.TryFireOnServer(rd.FirePressed);
+                }
             }
         }
 
@@ -250,7 +258,7 @@ namespace LightRaiders
         /// One interact press: a door if one is in reach, otherwise a Waygate,
         /// otherwise a Hatch or an Exfil site (server only).
         /// Doors are static scene data, so every runner resolves them the same way.
-        /// A Waygate's readiness is server state: the server decides, the owner
+        /// A Waygate's readiness and the worn Relic are server state: the server decides, the owner
         /// predicts from its replicated view, and spectators wait for correction.
         /// </summary>
         private void TryUseInteractable(ReplicateState state, uint tick)
@@ -298,7 +306,7 @@ namespace LightRaiders
 
             bool use;
             if (IsServerInitialized)
-                use = gate.ServerTryUse();
+                use = gate.ServerTryUse(RaiderInventory.WornRelicOf(this));
             else if (!IsOwner)
                 return;
             else if (state.IsReplayed())
@@ -309,7 +317,7 @@ namespace LightRaiders
                 use = tick == _predictedGateTick;
             else
             {
-                use = gate.IsReady;
+                use = gate.UseBy(RaiderInventory.WornRelicOf(this)) != GateUse.Refused;
                 if (use)
                     _predictedGateTick = tick;
             }

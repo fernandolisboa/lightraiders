@@ -21,6 +21,7 @@ namespace LightRaiders.Tests
     public class ChoirRemnantTests
     {
         private const string PowerPrefabPath = "Assets/LightRaiders/Prefabs/Power.prefab";
+        private const string ThronePrefabPath = "Assets/LightRaiders/Prefabs/Throne.prefab";
         private const string RemnantPrefabPath = "Assets/LightRaiders/Prefabs/ChoirRemnant.prefab";
         private const int OtherLayer = 5;
 
@@ -190,6 +191,30 @@ namespace LightRaiders.Tests
                     && fresh.ObjectId != deadId,
                 "The Raider never respawned.", 15f);
             Assert.That(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned).GetComponent<RaiderInventory>().CountOf(LootFamily.ChoirRemnants), Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator AKilledThrone_LeavesItsRelic_WhichIsCollected_AndLostOnDeath()
+        {
+            NetworkManager server = StartServer(new Vector3(0f, 1f, 0f));
+            Player player = new Player();
+            yield return AddPlayer(server, 1, player);
+            int deadId = player.Server.ObjectId;
+
+            NetworkObject throne = Spawn(server, ThronePrefabPath, Vector3.zero, LayerMember.Surface);
+            Health corpse = throne.GetComponent<Health>();
+            corpse.ApplyDamageOnServer(corpse.MaxShield + corpse.MaxHealth);
+            yield return _harness.WaitUntil(
+                () => player.Inventory.CountOf(ItemId.SilenceRelic) == 1, "The Relic was never collected.");
+
+            Health health = player.Server.GetComponent<Health>();
+            health.ApplyDamageOnServer(health.MaxShield + health.MaxHealth);
+            yield return _harness.WaitUntil(
+                () => NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned) is NetworkObject fresh
+                    && fresh.ObjectId != deadId,
+                "The Raider never respawned.", 15f);
+            Assert.That(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned).GetComponent<RaiderInventory>().CountOf(LootFamily.Relics), Is.EqualTo(0));
+            Assert.That(RaiderInventory.WornRelicOf(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned)), Is.EqualTo(ItemId.None));
         }
 
         // ----- helpers -----

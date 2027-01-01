@@ -11,7 +11,9 @@ namespace LightRaiders.Core
         /// <summary>The kit that is always available: a Pistol with 36 rounds in all, a Shield and a Shield Cell.</summary>
         public static IReadOnlyList<ItemStack> FreeKit { get; } = Array.AsReadOnly(CreateFreeKit());
 
-        /// <summary>Until the Fold (#92) lets a player choose: the free kit, 3 Shield Cells, 2 Bandages and a Hatch Key.</summary>
+        /// <summary>
+        /// Until the Fold (#92) lets a player choose: the free kit, an SMG, 3 Shield Cells, 2 Bandages and a Hatch Key.
+        /// </summary>
         public static IReadOnlyList<ItemStack> Test { get; } = Array.AsReadOnly(CreateTest());
 
         /// <summary>
@@ -44,6 +46,8 @@ namespace LightRaiders.Core
         private static ItemStack[] CreateTest()
         {
             ItemStack[] slots = CreateFreeKit();
+            // It shares the Pistol's ammo, which leaves the carried slots alone.
+            slots[InventorySlots.FirstWeapon + 1] = new ItemStack(ItemId.Smg, rounds: ItemCatalog.Get(ItemId.Smg).Magazine);
             slots[InventorySlots.FirstCarried + 2] = new ItemStack(ItemId.ShieldCell, 3);
             // In the Safe Pocket, to leave room for what the raid offers.
             slots[InventorySlots.FirstSafePocket] = new ItemStack(ItemId.Bandage, 2);

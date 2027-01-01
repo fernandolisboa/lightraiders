@@ -28,6 +28,9 @@ namespace LightRaiders.Core
         /// <summary>The same stack with another count; empty for a count of 0 or less.</summary>
         public ItemStack WithCount(int count) => count > 0 ? new ItemStack(Id, count, Rounds, IsFree) : default;
 
+        /// <summary>The same gun with other rounds in its magazine.</summary>
+        public ItemStack WithRounds(int rounds) => new ItemStack(Id, Count, rounds, IsFree);
+
         public bool Equals(ItemStack other) => Id == other.Id && Count == other.Count && Rounds == other.Rounds && IsFree == other.IsFree;
 
         public override bool Equals(object obj) => obj is ItemStack other && Equals(other);

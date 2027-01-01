@@ -36,6 +36,13 @@ namespace LightRaiders
 
         public int CountOf(LootFamily family) => Inventory.CountOf(_slots, family);
 
+        /// <summary>The Relic being worn, or <see cref="ItemId.None"/>; on the server and the owner.</summary>
+        public ItemId WornRelic => _slots.Count > InventorySlots.Relic ? _slots[InventorySlots.Relic].Id : ItemId.None;
+
+        /// <summary>The same for any Raider object; None for one that carries nothing.</summary>
+        public static ItemId WornRelicOf(Component raider) =>
+            raider.TryGetComponent(out RaiderInventory inventory) ? inventory.WornRelic : ItemId.None;
+
         /* Health comes before this on the prefab, so its bars are already set up. */
         public override void OnStartServer()
         {
@@ -135,6 +142,20 @@ namespace LightRaiders
 
             Publish();
             return true;
+        }
+
+        /// <summary>Server: spends one round from the magazine of the gun in a slot, if it has any.</summary>
+        public void ServerSpendRound(int slot)
+        {
+            if (IsServerInitialized && _inventory.TrySpendRound(slot))
+                Publish();
+        }
+
+        /// <summary>Server: fills the magazine of the gun in a slot with carried ammo, as far as there is any.</summary>
+        public void ServerReload(int slot)
+        {
+            if (IsServerInitialized && _inventory.Reload(slot) > 0)
+                Publish();
         }
 
         private void Publish()

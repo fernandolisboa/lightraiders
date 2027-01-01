@@ -52,6 +52,31 @@ namespace LightRaiders
             }
         }
 
+        /// <summary>The gun in hand, its magazine and the ammo left for it. Empty without a Raider.</summary>
+        public string WeaponText
+        {
+            get
+            {
+                if (_owned == null)
+                    return string.Empty;
+                RaiderWeapon weapon = _owned.GetComponent<RaiderWeapon>();
+                ItemStack gun = weapon.InHand;
+                if (gun.IsEmpty)
+                    return "No weapon";
+
+                string text = ItemText.NameOf(gun.Id);
+                if (WeaponCatalog.TryGet(gun.Id, out WeaponDefinition definition))
+                {
+                    text += ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
+                        + " | " + ItemText.NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
+                }
+
+                return text + (weapon.IsReloading
+                    ? " | Reloading " + Mathf.RoundToInt(weapon.ReloadProgress * 100f) + "%"
+                    : " | Reload (R), swap (X)");
+            }
+        }
+
         private void Update()
         {
             if (_owned == null || !_owned.IsSpawned)
@@ -100,9 +125,15 @@ namespace LightRaiders
             if (gate != null)
             {
                 float remaining = gate.CooldownRemainingSeconds;
-                GUI.Label(new Rect(10f, y, 400f, 22f), remaining > 0f
-                    ? "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s"
-                    : "Waygate: ready (E)");
+                string gateLine = "Waygate: ready (E)";
+                if (remaining > 0f)
+                {
+                    gateLine = "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s";
+                    if (gate.UseBy(RaiderInventory.WornRelicOf(_owned)) != GateUse.Refused)
+                        gateLine += ", your Relic opens it (E)";
+                }
+
+                GUI.Label(new Rect(10f, y, 400f, 22f), gateLine);
                 y += 22f;
             }
 
@@ -121,6 +152,8 @@ namespace LightRaiders
                 y += 22f;
             }
 
+            GUI.Label(new Rect(10f, y, 800f, 22f), WeaponText);
+            y += 22f;
             GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
             y += 22f;
 
@@ -133,7 +166,7 @@ namespace LightRaiders
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + (use.Item == ItemId.ShieldCell ? "Shield Cell" : use.Item.ToString())
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + ItemText.NameOf(use.Item)
                     + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }

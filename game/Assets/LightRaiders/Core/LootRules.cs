@@ -20,9 +20,8 @@ namespace LightRaiders.Core
             {
                 LootEntry entry = Pick(table, random.Next(100));
                 int count = random.Next(entry.Min, entry.Max + 1);
-                // A found gun is loaded. One slot per draw always fits, as no line gives more than a stack.
-                var found = new ItemStack(entry.Item, count, ItemCatalog.Get(entry.Item).Magazine);
-                StackRules.Fill(slots, 0, slots.Length, found);
+                // One slot per draw always fits, as no line gives more than a stack.
+                StackRules.Fill(slots, 0, slots.Length, ItemCatalog.NewStack(entry.Item, count));
             }
 
             return slots.Where(stack => !stack.IsEmpty).ToArray();
@@ -33,7 +32,7 @@ namespace LightRaiders.Core
         {
             var loot = new List<ItemStack>(2);
             if (RemnantRules.Drops(rank, random))
-                loot.Add(new ItemStack(Remnant(rank)));
+                loot.Add(new ItemStack(RemnantRules.ItemOf(rank)));
 
             (ItemId relic, double chance) = LootTuning.Relic(rank);
             if (random.NextDouble() < chance)
@@ -53,19 +52,6 @@ namespace LightRaiders.Core
             }
 
             throw new InvalidOperationException("The percentages of a loot table add up to less than 100.");
-        }
-
-        public static ItemId Remnant(ChoirRank rank)
-        {
-            switch (rank)
-            {
-                case ChoirRank.Chorister: return ItemId.ChoristerRemnant;
-                case ChoirRank.Power: return ItemId.PowerRemnant;
-                case ChoirRank.Herald: return ItemId.HeraldRemnant;
-                case ChoirRank.Dominion: return ItemId.DominionRemnant;
-                case ChoirRank.Throne: return ItemId.ThroneRemnant;
-                default: throw new ArgumentOutOfRangeException(nameof(rank), rank, null);
-            }
         }
     }
 }
