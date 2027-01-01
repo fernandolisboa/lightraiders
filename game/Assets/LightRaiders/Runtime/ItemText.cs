@@ -10,13 +10,13 @@ namespace LightRaiders
         public static string NameOf(ItemId id) =>
             id == ItemId.Smg ? "SMG" : Regex.Replace(id.ToString(), "(?<=[a-z])(?=[A-Z0-9])", " ");
 
-        /// <summary>The name, how many there are if the item stacks, and whether it is free.</summary>
+        /// <summary>The name, how many there are if the item stacks, and whether it is from the free kit.</summary>
         public static string Of(ItemStack stack)
         {
             string name = NameOf(stack.Id);
             if (ItemCatalog.Get(stack.Id).StackSize > 1)
-                return name + "\nx" + stack.Count + (stack.IsFree ? " free" : string.Empty);
-            return stack.IsFree ? name + "\nfree" : name;
+                return name + "\nx" + stack.Count + (stack.IsFree ? " free kit" : string.Empty);
+            return stack.IsFree ? name + "\nfree kit" : name;
         }
 
         public static string Of(Refusal refusal)

@@ -550,6 +550,21 @@ namespace LightRaiders.Tests
             AssertRefused(inventory, Refusal.BackpackTooSmall, i => i.Move(Backpack, First + 6));
         }
 
+        [TestCase(true, 1)]
+        [TestCase(false, 3)]
+        public void Drop_RemovesOneOrAll_AndWhatIsFreeVanishes(bool onlyOne, int removed)
+        {
+            Inventory inventory = With((First, Of(ItemId.Scrap, 3)), (First + 1, Of(ItemId.Scrap, 3, isFree: true)));
+
+            Assert.That(inventory.Drop(First, onlyOne, out ItemStack dropped), Is.EqualTo(Refusal.None));
+            Assert.That(dropped, Is.EqualTo(Of(ItemId.Scrap, removed)));
+            Assert.That(inventory.Slots[First].Count, Is.EqualTo(3 - removed));
+
+            Assert.That(inventory.Drop(First + 1, onlyOne, out dropped), Is.EqualTo(Refusal.None));
+            Assert.That(dropped.IsEmpty);
+            Assert.That(inventory.Slots[First + 1].Count, Is.EqualTo(3 - removed));
+        }
+
         [Test]
         public void Death_LeavesTheSafePocket_AndBagsEverythingElseThatIsNotFree()
         {

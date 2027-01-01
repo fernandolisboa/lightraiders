@@ -76,9 +76,8 @@ namespace LightRaiders
         [ServerRpc]
         public void RequestDrop(int slot, bool onlyOne)
         {
-            ItemStack dropped;
-            Refusal refusal = onlyOne ? _inventory.Take(slot, 1, out dropped) : _inventory.TakeAll(slot, out dropped);
-            if (refusal == Refusal.None && !dropped.IsFree)
+            Refusal refusal = _inventory.Drop(slot, onlyOne, out ItemStack dropped);
+            if (!dropped.IsEmpty)
                 PutDown(dropped);
             Finish(refusal);
         }

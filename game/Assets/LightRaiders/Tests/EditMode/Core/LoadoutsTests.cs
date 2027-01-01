@@ -70,7 +70,8 @@ namespace LightRaiders.Tests
                                 ground.TakeInto(raider, from, ground.Slots[from].Id);
                                 break;
                             case 1:
-                                if (raider.TakeAll(slot, out ItemStack dropped) == Refusal.None && !dropped.IsFree)
+                                raider.Drop(slot, random.Next(2) == 0, out ItemStack dropped);
+                                if (!dropped.IsEmpty)
                                     ground.Add(dropped);
                                 break;
                             case 2:

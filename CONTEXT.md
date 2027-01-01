@@ -81,7 +81,7 @@ A fixed teleporter linking two points on a map. Only 1–3 exist per map, and an
 _Avoid_: Teleporter, portal
 
 **Fallen**:
-A Raider who died after a Throne had manifested: out until the raid ends. Before the first Throne, they come back with the free kit and their Safe Pocket.
+A Raider who died after a Throne had manifested: out until the raid ends. A Raider who dies before the first Throne is not Fallen: they come back with the free kit and their Safe Pocket.
 _Avoid_: Eliminated, spectator
 
 ## The Choir

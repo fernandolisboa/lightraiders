@@ -210,8 +210,10 @@ namespace LightRaiders.Tests
         {
             yield return Arrange(CloseToA);
             yield return Carry(_a, new ItemStack(ItemId.ShieldCell, 2, isFree: true), new ItemStack(ItemId.ShieldCell));
-            GiveView(_a);
+            (ItemTile Tile, Button Button, Text Label)[] tiles = GiveView(_a);
             _a.Screen.Open();
+            Assert.That(tiles[First].Label.text, Is.EqualTo("Shield Cell\nx2 free kit"));
+            Assert.That(tiles[First + 1].Label.text, Is.EqualTo("Shield Cell\nx1"));
 
             _a.Screen.ClickSlot(First + 1);
             yield return null;

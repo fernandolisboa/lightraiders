@@ -110,6 +110,18 @@ namespace LightRaiders.Core
         public Refusal TakeAll(int slot, out ItemStack taken) => Take(slot, Exists(slot) ? _slots[slot].Count : 0, out taken);
 
         /// <summary>
+        /// Removes a stack, or one of it, to lie on the ground. What is free vanishes instead, and leaves
+        /// <paramref name="dropped"/> empty.
+        /// </summary>
+        public Refusal Drop(int slot, bool onlyOne, out ItemStack dropped)
+        {
+            Refusal refusal = onlyOne ? Take(slot, 1, out dropped) : TakeAll(slot, out dropped);
+            if (dropped.IsFree)
+                dropped = default;
+            return refusal;
+        }
+
+        /// <summary>
         /// Consumes from the carried slots before the Safe Pocket, free stacks first. All or nothing, and never what
         /// can be worn.
         /// </summary>
