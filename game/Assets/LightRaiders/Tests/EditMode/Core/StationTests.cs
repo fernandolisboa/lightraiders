@@ -304,6 +304,45 @@ namespace LightRaiders.Tests
             }
         }
 
+        [Test]
+        public void Missing_SaysHowMuchOfEachInputTheStashLacks()
+        {
+            Profile profile = With(0, Of(ItemId.Scrap, 3), Of(ItemId.Fabric, 5));
+
+            Assert.That(
+                Workbench.Missing(profile.Stash, ItemId.Smg),
+                Is.EqualTo(new[] { Of(ItemId.Scrap, 5), Of(ItemId.Electronics, 2) }));
+        }
+
+        [Test]
+        public void Missing_IsEmpty_WithEveryInputAtHand_OrWithoutARecipe()
+        {
+            Profile profile = With(0, EconomyTuning.Recipes[ItemId.Smg].ToArray());
+
+            Assert.That(Workbench.Missing(profile.Stash, ItemId.Smg), Is.Empty);
+            Assert.That(Workbench.Missing(profile.Stash, ItemId.Pistol), Is.Empty);
+        }
+
+        [Test]
+        public void AStandIn_AnswersAsTheProfileWould_AndLeavesWhatItWasMadeOfAlone()
+        {
+            var stash = new[] { Of(ItemId.Fabric, 3), Of(ItemId.Chemicals, 4), Of(ItemId.Camera) };
+            Profile standIn = Profile.StandIn(stash, lumens: 20);
+
+            Assert.That(standIn.Stash.Slots, Is.EqualTo(stash));
+            Assert.That(Stations.Apply(standIn, StationAction.Buy, Of(ItemId.Pistol)), Is.EqualTo(StationRefusal.TooFewLumens));
+            Assert.That(Stations.Apply(standIn, StationAction.Craft, Of(ItemId.Medkit)), Is.EqualTo(StationRefusal.None));
+            Assert.That(Stations.Apply(standIn, StationAction.Sell, Of(ItemId.Camera)), Is.EqualTo(StationRefusal.None));
+            Assert.That(standIn.Lumens.Amount, Is.EqualTo(100));
+            Assert.That(stash, Is.EqualTo(new[] { Of(ItemId.Fabric, 3), Of(ItemId.Chemicals, 4), Of(ItemId.Camera) }));
+        }
+
+        [Test]
+        public void Apply_RefusesAnActionThatDoesNotExist()
+        {
+            AssertRefused(With(1000, Of(ItemId.Camera)), StationRefusal.NotOffered, p => Stations.Apply(p, (StationAction)250, Of(ItemId.Camera)));
+        }
+
         private static bool IsRemnant(ItemStack stack) => ItemCatalog.Get(stack.Id).Family == LootFamily.ChoirRemnants;
     }
 }

@@ -68,11 +68,15 @@ namespace LightRaiders.Editor
 
         public static void SetHeight(RectTransform panel, float height) => panel.sizeDelta = new Vector2(panel.sizeDelta.x, height);
 
-        /// <summary>A heading and a grid of tiles under it, for consecutive slots. Returns where the next row starts.</summary>
+        /// <summary>A grid of tiles, for consecutive slots, under a heading if given one. Returns where the next row starts.</summary>
         public static float AddTiles(RectTransform panel, string heading, float y, ItemTile[] tiles, int first, int count, int columns, Font font)
         {
-            CreateHeading(heading, panel, y, font).text = heading;
-            y += HeadingHeight;
+            if (heading != null)
+            {
+                CreateHeading(heading, panel, y, font).text = heading;
+                y += HeadingHeight;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 Vector2 position = new Vector2(ColumnX(i % columns), y + i / columns * (TileSize.y + Gap));

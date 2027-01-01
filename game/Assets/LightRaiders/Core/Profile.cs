@@ -45,6 +45,18 @@ namespace LightRaiders.Core
             _brought = brought;
         }
 
+        /// <summary>
+        /// A stand-in made of what a client was told, to ask the stations what they would do. What happens to it changes
+        /// nothing anywhere.
+        /// </summary>
+        public static Profile StandIn(IEnumerable<ItemStack> stash, long lumens)
+        {
+            var standIn = new Profile(new Stash(), new LumenBalance(lumens), 0, null);
+            foreach (ItemStack stack in stash)
+                standIn.Stash.Add(stack);
+            return standIn;
+        }
+
         public Stash Stash { get; }
 
         public LumenBalance Lumens { get; }

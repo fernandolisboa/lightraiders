@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -17,6 +18,33 @@ namespace LightRaiders.Core
             foreach (ItemStack stack in stash)
                 _stash.Add(stack);
             Update();
+        }
+
+        /// <summary>
+        /// A picker on a Stash that changed, with the same picks as far as it still holds them, each in its slot. What
+        /// is carried in slots that only a lost backpack gave goes back to the Stash.
+        /// </summary>
+        public LoadoutPicker Keeping(IEnumerable<ItemStack> stash)
+        {
+            var next = new LoadoutPicker(stash);
+            var slots = new ItemStack[InventorySlots.Count];
+            // The backpack first, as it says how many carried slots there are.
+            foreach (int slot in Enumerable.Range(0, slots.Length).OrderBy(slot => slot == InventorySlots.Backpack ? 0 : 1))
+            {
+                ItemStack wanted = Loadout[slot];
+                int existing = InventorySlots.FirstCarried + Inventory.CarriedSlotsWith(slots[InventorySlots.Backpack]);
+                if (wanted.IsEmpty || slot >= existing)
+                    continue;
+
+                ItemStack found = wanted.WithCount(Math.Min(wanted.Count, next._stash.CountOf(wanted.Id)));
+                if (!found.IsEmpty && next._stash.TryTake(found))
+                    slots[slot] = found;
+            }
+
+            if (!Inventory.TryRestore(slots, out next._loadout))
+                return new LoadoutPicker(stash);
+            next.Update();
+            return next;
         }
 
         /// <summary>What is left in the Stash.</summary>

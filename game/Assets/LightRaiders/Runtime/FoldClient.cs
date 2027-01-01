@@ -23,6 +23,9 @@ namespace LightRaiders
         private bool _registered;
         private float _nextJoinAt;
 
+        /// <summary>A new profile arrived, or the old one is gone with the connection.</summary>
+        public event Action ProfileChanged;
+
         public void SetNetworkManager(NetworkManager networkManager)
         {
             _networkManager = networkManager;
@@ -40,7 +43,10 @@ namespace LightRaiders
         /// <summary>The server's latest word; empty before <see cref="HasProfile"/>.</summary>
         public ProfileBroadcast Profile { get; private set; }
 
-        /// <summary>The loadout being chosen; null before <see cref="HasProfile"/>. A new profile starts it over.</summary>
+        /// <summary>
+        /// The loadout being chosen; null before <see cref="HasProfile"/>. A new profile starts it over, unless a
+        /// station made it: then the picks stay, as far as the Stash still holds them.
+        /// </summary>
         public LoadoutPicker Picker { get; private set; }
 
         public bool IsInFold => !Profile.IsInRaid;
@@ -57,7 +63,16 @@ namespace LightRaiders
         /// <summary>Whether the server still has to answer a request to enter a raid.</summary>
         public bool IsEntering { get; private set; }
 
-        public bool MayEnterRaid => HasProfile && IsInFold && !Profile.IsFallen && !IsEntering;
+        /// <summary>Why the latest station request changed nothing.</summary>
+        public StationRefusal StationRefusal { get; private set; }
+
+        /// <summary>Whether the server still has to answer a station request.</summary>
+        public bool IsAwaitingStation { get; private set; }
+
+        public bool MayEnterRaid => MayUseStations && !Profile.IsFallen;
+
+        /// <summary>One request at a time, so that a repeated click asks only once.</summary>
+        public bool MayUseStations => HasProfile && IsInFold && !IsEntering && !IsAwaitingStation;
 
         /// <summary>Asks the server for a Raider with the chosen loadout.</summary>
         public void RequestRaid()
@@ -68,6 +83,20 @@ namespace LightRaiders
             IsEntering = true;
             RaidRefusal = RaidRefusal.None;
             _networkManager.ClientManager.Broadcast(new EnterRaidBroadcast { Loadout = Picker.Loadout.ToArray() });
+        }
+
+        /// <summary>Asks the server to craft, recycle, buy or sell. Returns whether it asked.</summary>
+        public bool RequestStation(StationAction action, ItemStack item)
+        {
+            if (!MayUseStations || !IsConnected)
+                return false;
+
+            IsAwaitingStation = true;
+            StationRefusal = StationRefusal.None;
+            // What kept the player out of a raid may be what they are about to fix.
+            RaidRefusal = RaidRefusal.None;
+            _networkManager.ClientManager.Broadcast(new StationRequestBroadcast { Action = action, Item = item });
+            return true;
         }
 
         private void Start() => TryRegister();
@@ -82,6 +111,7 @@ namespace LightRaiders
             _networkManager.ClientManager.RegisterBroadcast<JoinRefusedBroadcast>(OnJoinRefused);
             _networkManager.ClientManager.RegisterBroadcast<EnterRefusedBroadcast>(OnEnterRefused);
             _networkManager.ClientManager.RegisterBroadcast<RaidEndedBroadcast>(OnRaidEnded);
+            _networkManager.ClientManager.RegisterBroadcast<StationReplyBroadcast>(OnStationReply);
         }
 
         private void OnDestroy()
@@ -93,6 +123,7 @@ namespace LightRaiders
             _networkManager.ClientManager.UnregisterBroadcast<JoinRefusedBroadcast>(OnJoinRefused);
             _networkManager.ClientManager.UnregisterBroadcast<EnterRefusedBroadcast>(OnEnterRefused);
             _networkManager.ClientManager.UnregisterBroadcast<RaidEndedBroadcast>(OnRaidEnded);
+            _networkManager.ClientManager.UnregisterBroadcast<StationReplyBroadcast>(OnStationReply);
         }
 
         private void Update()
@@ -117,17 +148,22 @@ namespace LightRaiders
             JoinRefusal = JoinRefusal.None;
             RaidRefusal = RaidRefusal.None;
             IsEntering = false;
+            StationRefusal = StationRefusal.None;
+            IsAwaitingStation = false;
             _nextJoinAt = 0f;
+            ProfileChanged?.Invoke();
         }
 
         private void OnProfile(ProfileBroadcast message, Channel channel)
         {
             Profile = message;
-            Picker = new LoadoutPicker(message.Stash);
+            // The profile of a station request arrives before its reply.
+            Picker = IsAwaitingStation && Picker != null ? Picker.Keeping(message.Stash) : new LoadoutPicker(message.Stash);
             JoinRefusal = JoinRefusal.None;
             IsEntering = false;
             if (message.IsInRaid)
                 LastRaid = null;
+            ProfileChanged?.Invoke();
         }
 
         private void OnJoinRefused(JoinRefusedBroadcast message, Channel channel) => JoinRefusal = message.Reason;
@@ -139,5 +175,11 @@ namespace LightRaiders
         }
 
         private void OnRaidEnded(RaidEndedBroadcast message, Channel channel) => LastRaid = message;
+
+        private void OnStationReply(StationReplyBroadcast message, Channel channel)
+        {
+            StationRefusal = message.Refusal;
+            IsAwaitingStation = false;
+        }
     }
 }

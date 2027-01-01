@@ -13,7 +13,9 @@ namespace LightRaiders.Core
         /// <summary>The Stash does not hold what was named, or what the recipe needs.</summary>
         NotInStash,
         TooFewLumens,
-        NoRoom
+        NoRoom,
+        /// <summary>The server does not know yet who this is.</summary>
+        NotInFold
     }
 
     internal static class StationRules

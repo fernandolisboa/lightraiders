@@ -352,6 +352,105 @@ namespace LightRaiders.Tests
             return inventory;
         }
 
+        [Test]
+        public void AStationRequest_IsSaved_AndSurvivesARestart()
+        {
+            Own(Ana, Ring);
+            Join(AnasConnection, Ana);
+
+            Assert.That(_fold.Use(AnasConnection, StationAction.Sell, Ring), Is.EqualTo(StationRefusal.None));
+
+            _fold = NewFold();
+            Join(AnasConnection, Ana);
+            Assert.That(StashOf(AnasConnection), Is.Empty);
+            Assert.That(_fold.PlayerOf(AnasConnection).Profile.Lumens.Amount, Is.EqualTo(300));
+        }
+
+        [Test]
+        public void ARefusedStationRequest_SavesNothing()
+        {
+            Own(Ana, Ring);
+            Join(AnasConnection, Ana);
+            int saves = _store.Saves;
+
+            Assert.That(_fold.Use(AnasConnection, StationAction.Buy, new ItemStack(ItemId.Pistol)), Is.EqualTo(StationRefusal.TooFewLumens));
+
+            Assert.That(_store.Saves, Is.EqualTo(saves));
+        }
+
+        [Test]
+        public void AStationRequest_NeedsAJoinedPlayer_WhoIsNotInARaid()
+        {
+            Own(Ana, Smg, Ring);
+
+            Assert.That(_fold.Use(AnasConnection, StationAction.Sell, Ring), Is.EqualTo(StationRefusal.NotInFold));
+
+            Join(AnasConnection, Ana);
+            Enter(AnasConnection, Smg);
+            Assert.That(_fold.Use(AnasConnection, StationAction.Sell, Ring), Is.EqualTo(StationRefusal.InRaid));
+            Assert.That(StashOf(AnasConnection), Is.EqualTo(new[] { Ring }));
+        }
+
+        [Test]
+        public void AStationRequest_WhoseSaveFails_IsKept_AndSavedLater()
+        {
+            Own(Ana, Ring);
+            Join(AnasConnection, Ana);
+            _store.IsBroken = true;
+
+            Assert.That(_fold.Use(AnasConnection, StationAction.Sell, Ring), Is.EqualTo(StationRefusal.None));
+            Assert.That(_fold.PlayerOf(AnasConnection).IsSaved, Is.False);
+
+            _store.IsBroken = false;
+            _fold.Leave(AnasConnection);
+            _fold = NewFold();
+            Join(AnasConnection, Ana);
+            Assert.That(_fold.PlayerOf(AnasConnection).Profile.Lumens.Amount, Is.EqualTo(300));
+        }
+
+        /// <summary>The exit criterion of Phase 4 (#82), as far as the rules go.</summary>
+        [Test]
+        public void TheMetaLoop_CanBePlayedFromAnEmptyStash()
+        {
+            Join(AnasConnection, Ana);
+
+            // A first raid with the free kit brings home junk.
+            RaidAndExtract(
+                Ring, new ItemStack(ItemId.Camera), new ItemStack(ItemId.Scrap, 10), new ItemStack(ItemId.Fabric, 2));
+
+            Use(StationAction.Sell, Ring);
+            Use(StationAction.Recycle, new ItemStack(ItemId.Camera));
+            Use(StationAction.Buy, new ItemStack(ItemId.ShieldTier1));
+            Use(StationAction.Craft, new ItemStack(ItemId.Smg));
+
+            // And the next raid starts better equipped.
+            var picker = new LoadoutPicker(StashOf(AnasConnection));
+            foreach (ItemId item in new[] { ItemId.Smg, ItemId.ShieldTier1 })
+                Assert.That(picker.Pick(picker.Stash.Select(stack => stack.Id).ToList().IndexOf(item)), Is.EqualTo(Refusal.None));
+            Assert.That(_fold.Enter(AnasConnection, picker.Loadout, out var entering), Is.EqualTo(RaidRefusal.None));
+            Assert.That(entering.Select(stack => stack.Id), Is.SupersetOf(new[] { ItemId.Smg, ItemId.ShieldTier1 }));
+        }
+
+        private void Use(StationAction action, ItemStack item) =>
+            Assert.That(_fold.Use(AnasConnection, action, item), Is.EqualTo(StationRefusal.None), action + " " + item);
+
+        /// <summary>Enters with nothing, and extracts with the free kit and this loot in the carried slots.</summary>
+        private void RaidAndExtract(params ItemStack[] loot)
+        {
+            Assert.That(_fold.Enter(AnasConnection, new ItemStack[InventorySlots.Count], out var entering), Is.EqualTo(RaidRefusal.None));
+            ItemStack[] slots = entering.ToArray();
+            int free = InventorySlots.FirstCarried;
+            foreach (ItemStack stack in loot)
+            {
+                while (!slots[free].IsEmpty)
+                    free++;
+                slots[free] = stack;
+            }
+
+            Assert.That(Inventory.TryRestore(slots, out Inventory inventory), Is.True);
+            _fold.Extract(AnasConnection, inventory);
+        }
+
         private sealed class TestStore : IProfileStore
         {
             private readonly Dictionary<Guid, string> _texts = new Dictionary<Guid, string>();

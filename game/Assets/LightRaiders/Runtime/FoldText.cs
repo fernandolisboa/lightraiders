@@ -36,7 +36,7 @@ namespace LightRaiders
             ? "EXTRACTED via " + (raid.Route == ExtractionRoute.Hatch ? "Hatch" : "Exfil") + "\nBrought home: " + ListOf(raid.Kept)
             : "FALLEN\nKept in the Safe Pocket: " + ListOf(raid.Kept);
 
-        private static string ListOf(IEnumerable<ItemStack> stacks)
+        internal static string ListOf(IEnumerable<ItemStack> stacks)
         {
             string[] items = stacks
                 .GroupBy(stack => stack.Id)
@@ -60,7 +60,7 @@ namespace LightRaiders
         {
             switch (refusal)
             {
-                case RaidRefusal.StashOverCapacity: return "Your Stash is too full. Recycle or sell something first.";
+                case RaidRefusal.StashOverCapacity: return "Your Stash is too full. Open the Recycler or the Trader.";
                 case RaidRefusal.NotSaved: return "The host could not save, so your loadout stayed in the Stash.";
                 default: return "You can't enter the raid with that.";
             }
