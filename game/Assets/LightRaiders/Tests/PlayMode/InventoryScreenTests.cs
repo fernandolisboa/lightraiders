@@ -31,6 +31,8 @@ namespace LightRaiders.Tests
         private const int OtherLayer = 5;
         private const int First = InventorySlots.FirstCarried;
         private const int Pocket = InventorySlots.FirstSafePocket;
+        /// <summary>Where the test loadout has Shield Cells that are not free, so that they can be dropped.</summary>
+        private const int OwnCells = First + 2;
 
         private static readonly Vector3 SpawnA = new Vector3(-0.6f, 1f, 0f);
         private static readonly Vector3 CloseToA = new Vector3(0.6f, 1f, 0f);
@@ -175,7 +177,7 @@ namespace LightRaiders.Tests
                 () => _a.Inventory.GetComponent<LayerMember>().LayerId == OtherLayer, "The owner never saw its new Layer.");
             _a.Screen.Open();
 
-            _a.Screen.ClickSlot(First);
+            _a.Screen.ClickSlot(OwnCells);
             _a.Screen.DropSelected();
             yield return _harness.WaitUntil(() => _a.Screen.Loot != null, "The Raider never saw its own bag.");
 
@@ -194,13 +196,42 @@ namespace LightRaiders.Tests
             yield return _harness.WaitForServerTicks(_server, 10);
 
             _server.ServerManager.Despawn(old);
-            inventory.RequestDrop(First, onlyOne: false);
+            inventory.RequestDrop(OwnCells, onlyOne: false);
 
-            yield return _harness.WaitUntil(() => inventory.Slots[First].IsEmpty, "The drop was never applied.");
+            yield return _harness.WaitUntil(() => inventory.Slots[OwnCells].IsEmpty, "The drop was never applied.");
             yield return _harness.WaitForServerTicks(_server, 10);
             NetworkObject bag = NetworkSessionHarness.FindLootBag(_server.ServerManager.Objects.Spawned);
             Assert.That(bag, Is.Not.Null, "The item was lost.");
-            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { Loadouts.Test[First] }));
+            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { Loadouts.Test[OwnCells] }));
+        }
+
+        [UnityTest]
+        public IEnumerator AFreeItem_VanishesWhenDropped_AndTheButtonsSaySo()
+        {
+            yield return Arrange(CloseToA);
+            yield return Carry(_a, new ItemStack(ItemId.ShieldCell, 2, isFree: true), new ItemStack(ItemId.ShieldCell));
+            GiveView(_a);
+            _a.Screen.Open();
+
+            _a.Screen.ClickSlot(First + 1);
+            yield return null;
+            Assert.That(ButtonTexts(), Is.EqualTo(new[] { "Drop", "Drop one" }));
+            _a.Screen.ClickSlot(First + 1);
+
+            _a.Screen.ClickSlot(First);
+            yield return null;
+            Assert.That(ButtonTexts(), Is.EqualTo(new[] { "Discard", "Discard one" }));
+            _a.Screen.DropOneSelected();
+            yield return _harness.WaitUntil(() => _a.Inventory.Slots[First].Count == 1, "One was never dropped.");
+            _a.Screen.DropSelected();
+            yield return _harness.WaitUntil(() => _a.Inventory.Slots[First].IsEmpty, "The rest was never dropped.");
+            yield return _harness.WaitForServerTicks(_server, 5);
+            Assert.That(NetworkSessionHarness.CountLootBags(_server.ServerManager.Objects.Spawned), Is.Zero, "The free item lies in a bag.");
+            Assert.That(_a.CountOnServer(ItemId.ShieldCell), Is.EqualTo(1));
+
+            string[] ButtonTexts() => new[] { "Drop", "DropOne" }
+                .Select(button => _a.Screen.transform.Find("View/" + button).GetComponentInChildren<Text>().text)
+                .ToArray();
         }
 
         [UnityTest]
@@ -305,18 +336,16 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator ABagWithItems_OutlivesAnEmptyOne_ButNotTheRaid()
+        public IEnumerator ABag_LastsUntilTheRaidEnds()
         {
             yield return Arrange(CloseToA);
-            NetworkObject empty = SpawnBag(FarFromA, LayerMember.Surface);
-            NetworkObject full = SpawnBag(FarFromA, LayerMember.Surface, new ItemStack(ItemId.GoldRing));
-            yield return _harness.WaitUntil(() => empty == null || !empty.IsSpawned, "The empty bag stayed.");
-            yield return _harness.WaitForServerTicks(_server, 10);
-            Assert.That(full != null && full.IsSpawned, "A bag with an item went away.");
-
+            NetworkObject bag = SpawnBag(FarFromA, LayerMember.Surface, new ItemStack(ItemId.GoldRing));
             ExtractionService.Of(_server).ServerExtract(_a.Server, ExtractionRoute.Exfil);
+            yield return _harness.WaitForServerTicks(_server, 30);
+            Assert.That(bag != null && bag.IsSpawned, "The bag went away with a Raider still in the raid.");
+
             ExtractionService.Of(_server).ServerExtract(_b.Server, ExtractionRoute.Exfil);
-            yield return _harness.WaitUntil(() => full == null || !full.IsSpawned, "The bag outlived the raid.");
+            yield return _harness.WaitUntil(() => bag == null || !bag.IsSpawned, "The bag outlived the raid.");
         }
 
         /// <summary>A server and two clients, each with a Raider and a screen.</summary>
@@ -399,8 +428,7 @@ namespace LightRaiders.Tests
             player.Screen.SetNetworkManager(player.Client);
             player.Screen.SetView(
                 actions, view, tiles.Select(tile => tile.Tile).ToArray(), lootView, new ItemTile[0],
-                CreateChild("Wear", view).AddComponent<Button>(), CreateChild("Drop", view).AddComponent<Button>(),
-                CreateChild("DropOne", view).AddComponent<Button>(), CreateChild("Message", view).AddComponent<Text>());
+                CreateButton("Wear", view), CreateButton("Drop", view), CreateButton("DropOne", view), CreateChild("Message", view).AddComponent<Text>());
             root.SetActive(true);
             return tiles;
         }
@@ -413,6 +441,13 @@ namespace LightRaiders.Tests
             ItemTile tile = go.AddComponent<ItemTile>();
             tile.SetParts(button, go.AddComponent<Image>(), label);
             return (tile, button, label);
+        }
+
+        private static Button CreateButton(string name, GameObject view)
+        {
+            Button button = CreateChild(name, view).AddComponent<Button>();
+            CreateChild("Label", button.gameObject).AddComponent<Text>();
+            return button;
         }
 
         private static GameObject CreateChild(string name, GameObject parent)
@@ -429,7 +464,6 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => player.Inventory.Slots.SequenceEqual(slots), "The items never reached their owner.");
         }
 
-        /// <summary>A bag that goes away within a second if it is empty.</summary>
         private NetworkObject SpawnBag(Vector3 position, int layer, params ItemStack[] items)
         {
             NetworkObject prefab = null;
@@ -438,7 +472,6 @@ namespace LightRaiders.Tests
 #endif
             position.y = 0f;
             NetworkObject bag = _server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
-            bag.GetComponent<LootBag>().ServerInitLifetime(0.5f);
             foreach (ItemStack item in items)
                 bag.GetComponent<LootHolder>().ServerAdd(item);
             LayerMember.StampBeforeSpawn(bag, layer);

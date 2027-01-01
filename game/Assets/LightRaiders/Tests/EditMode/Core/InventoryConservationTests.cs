@@ -97,7 +97,9 @@ namespace LightRaiders.Tests
                     Assert.Fail($"seed {seed} step {step}: {operation} left the inventory breaking a rule");
             }
 
-            ItemStack[] original = inventory.Slots.Where(stack => !stack.IsEmpty).ToArray();
+            ItemStack[] original = inventory.Slots
+                .Where((stack, slot) => !stack.IsEmpty && (!stack.IsFree || InventorySlots.IsSafePocket(slot)))
+                .ToArray();
             List<ItemStack> bag = inventory.TakeAllButSafePocket();
             ItemStack[] split = bag.Concat(inventory.Slots.Where(stack => !stack.IsEmpty)).ToArray();
 

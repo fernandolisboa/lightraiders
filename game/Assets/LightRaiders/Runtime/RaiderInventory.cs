@@ -20,6 +20,7 @@ namespace LightRaiders
 
         /// <summary>Server only.</summary>
         private Inventory _inventory;
+        private IReadOnlyList<ItemStack> _loadout = Loadouts.Test;
         private Health _health;
 
         /// <summary>Owner: whether the inventory screen is open. The Raider can't fire or turn meanwhile.</summary>
@@ -39,8 +40,16 @@ namespace LightRaiders
         public override void OnStartServer()
         {
             _health = GetComponent<Health>();
-            ServerLoad(Loadouts.Test);
+            ServerLoad(_loadout);
+            // A pooled Raider is used again.
+            _loadout = Loadouts.Test;
         }
+
+        /// <summary>Server: what this Raider enters with, before it is spawned. Without it, the test loadout.</summary>
+        public void ServerInitLoadout(IReadOnlyList<ItemStack> slots) => _loadout = slots;
+
+        /// <summary>Server: the inventory itself, for whoever settles this Raider's death. Changes don't replicate.</summary>
+        internal Inventory ServerInventory => _inventory;
 
         /// <summary>Server: replaces everything carried and fills the Shield. The slots must keep every rule.</summary>
         public void ServerLoad(IReadOnlyList<ItemStack> slots)
@@ -63,13 +72,13 @@ namespace LightRaiders
         [ServerRpc]
         public void RequestEquip(int slot) => Finish(_inventory.Equip(slot));
 
-        /// <summary>Owner: drops a stack, or one of it, into the bag in reach or a new one.</summary>
+        /// <summary>Owner: drops a stack, or one of it, into the bag in reach or a new one. What is free vanishes.</summary>
         [ServerRpc]
         public void RequestDrop(int slot, bool onlyOne)
         {
             ItemStack dropped;
             Refusal refusal = onlyOne ? _inventory.Take(slot, 1, out dropped) : _inventory.TakeAll(slot, out dropped);
-            if (refusal == Refusal.None)
+            if (refusal == Refusal.None && !dropped.IsFree)
                 PutDown(dropped);
             Finish(refusal);
         }

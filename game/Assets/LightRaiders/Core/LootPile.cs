@@ -18,11 +18,16 @@ namespace LightRaiders.Core
 
         public bool IsEmpty => _slots.TrueForAll(stack => stack.IsEmpty);
 
-        /// <summary>Always takes the whole stack: a pile has no size.</summary>
+        /// <summary>
+        /// Always takes the whole stack: a pile has no size. Nothing free may lie around, or every new free kit would
+        /// add to what is there.
+        /// </summary>
         public void Add(ItemStack stack)
         {
             if (!StackRules.IsValid(stack))
                 throw new ArgumentException($"Not an item: {stack}", nameof(stack));
+            if (stack.IsFree)
+                throw new ArgumentException($"Free items vanish instead of lying around: {stack}", nameof(stack));
 
             StackRules.FillOrGrow(_slots, stack);
         }

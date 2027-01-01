@@ -218,7 +218,10 @@ namespace LightRaiders.Core
             return Apply(from, _slots[to], to, source);
         }
 
-        /// <summary>What a death leaves behind: everything worn and carried, in slot order. The Safe Pocket stays.</summary>
+        /// <summary>
+        /// Empties everything but the Safe Pocket, and returns what a death leaves behind, in slot order. What is free
+        /// is not left behind: it is gone.
+        /// </summary>
         public List<ItemStack> TakeAllButSafePocket()
         {
             var taken = new List<ItemStack>();
@@ -226,7 +229,8 @@ namespace LightRaiders.Core
             {
                 if (InventorySlots.IsSafePocket(i) || _slots[i].IsEmpty)
                     continue;
-                taken.Add(_slots[i]);
+                if (!_slots[i].IsFree)
+                    taken.Add(_slots[i]);
                 _slots[i] = default;
             }
 

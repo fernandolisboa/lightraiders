@@ -551,16 +551,18 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void Death_LeavesTheSafePocket_AndBagsEverythingElse()
+        public void Death_LeavesTheSafePocket_AndBagsEverythingElseThatIsNotFree()
         {
             Inventory inventory = With(
+                (0, Of(ItemId.Smg, rounds: 9)),
                 (1, Of(ItemId.Pistol, rounds: 4, isFree: true)),
                 (Backpack, Of(ItemId.BackpackTier1)),
                 (Pocket, Of(ItemId.GoldRing)),
                 (Pocket + 1, Of(ItemId.Scrap, 6)),
                 (First + 8, Of(ItemId.LightAmmo, 30)),
+                (First + 1, Of(ItemId.LightAmmo, 24, isFree: true)),
                 (First, Of(ItemId.Camera)));
-            ItemStack[] original = inventory.Slots.Where(stack => !stack.IsEmpty).ToArray();
+            ItemStack[] owned = inventory.Slots.Where(stack => !stack.IsEmpty && !stack.IsFree).ToArray();
 
             List<ItemStack> bag = inventory.TakeAllButSafePocket();
 
@@ -568,12 +570,11 @@ namespace LightRaiders.Tests
                 bag,
                 Is.EqualTo(new[]
                 {
-                    Of(ItemId.Pistol, rounds: 4, isFree: true), Of(ItemId.BackpackTier1), Of(ItemId.Camera),
-                    Of(ItemId.LightAmmo, 30)
+                    Of(ItemId.Smg, rounds: 9), Of(ItemId.BackpackTier1), Of(ItemId.Camera), Of(ItemId.LightAmmo, 30)
                 }));
             ItemStack[] kept = inventory.Slots.Where(stack => !stack.IsEmpty).ToArray();
             Assert.That(kept, Is.EqualTo(new[] { Of(ItemId.GoldRing), Of(ItemId.Scrap, 6) }));
-            Assert.That(bag.Concat(kept), Is.EquivalentTo(original));
+            Assert.That(bag.Concat(kept), Is.EquivalentTo(owned));
             Assert.That(inventory.CarriedSlots, Is.EqualTo(6));
         }
 

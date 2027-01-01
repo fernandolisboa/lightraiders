@@ -7,8 +7,8 @@ using Object = UnityEngine.Object;
 namespace LightRaiders.Editor
 {
     /// <summary>
-    /// Builds the graybox LootBag prefab: items a Raider dropped, or the empty marker
-    /// of where one died. No collider (the server checks the reach by distance)
+    /// Builds the graybox LootBag prefab: items a Raider dropped, or had when they
+    /// died. No collider (the server checks the reach by distance)
     /// and no NetworkTransform (it never moves - its drop pose replicates once in
     /// the spawn message). Idempotent and GUID-stable.
     /// </summary>

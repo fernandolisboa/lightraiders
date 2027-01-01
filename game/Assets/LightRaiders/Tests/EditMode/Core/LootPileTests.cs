@@ -22,12 +22,17 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void Add_KeepsFreeItemsApart_AndAGunItsRounds()
+        public void Add_KeepsAGunItsRounds()
         {
-            var pistol = new ItemStack(ItemId.Pistol, rounds: 5, isFree: true);
-            LootPile pile = PileOf(new ItemStack(ItemId.Bandage), new ItemStack(ItemId.Bandage, isFree: true), pistol);
+            var pistol = new ItemStack(ItemId.Pistol, rounds: 5);
 
-            Assert.That(pile.Slots, Is.EqualTo(new[] { new ItemStack(ItemId.Bandage), new ItemStack(ItemId.Bandage, isFree: true), pistol }));
+            Assert.That(PileOf(Ring, pistol).Slots, Is.EqualTo(new[] { Ring, pistol }));
+        }
+
+        [Test]
+        public void Add_OfAFreeItem_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new LootPile().Add(new ItemStack(ItemId.Bandage, isFree: true)));
         }
 
         [Test]
@@ -110,8 +115,8 @@ namespace LightRaiders.Tests
                 Inventory[] raiders = { new Inventory(), new Inventory() };
                 var pile = new LootPile();
                 foreach (ItemDefinition item in ItemCatalog.All)
-                    pile.Add(new ItemStack(item.Id, random.Next(1, 2 * item.StackSize + 1), isFree: random.Next(2) == 0));
-                Dictionary<(ItemId, bool), int> before = Totals(raiders, pile);
+                    pile.Add(new ItemStack(item.Id, random.Next(1, 2 * item.StackSize + 1)));
+                Dictionary<ItemId, int> before = Totals(raiders, pile);
                 int taken = 0;
                 int dropped = 0;
 
@@ -144,10 +149,10 @@ namespace LightRaiders.Tests
             }
         }
 
-        private static Dictionary<(ItemId, bool), int> Totals(IEnumerable<Inventory> raiders, LootPile pile) =>
+        private static Dictionary<ItemId, int> Totals(IEnumerable<Inventory> raiders, LootPile pile) =>
             raiders.SelectMany(raider => raider.Slots).Concat(pile.Slots)
                 .Where(stack => !stack.IsEmpty)
-                .GroupBy(stack => (stack.Id, stack.IsFree))
+                .GroupBy(stack => stack.Id)
                 .ToDictionary(group => group.Key, group => group.Sum(stack => stack.Count));
 
         private static LootPile PileOf(params ItemStack[] stacks)

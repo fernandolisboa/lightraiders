@@ -160,7 +160,7 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
-        public IEnumerator DyingMidUse_LeavesTheRespawnedRaiderWithFourCells()
+        public IEnumerator DyingMidUse_ConsumesNothing_AndTheNextRaiderIsIdle()
         {
             yield return Arrange();
             Carry(new ItemStack(ItemId.ShieldCell, 2));
@@ -170,6 +170,8 @@ namespace LightRaiders.Tests
             int deadId = _serverA.ObjectId;
             _health.ApplyDamageOnServer(Health.DefaultMaxShield + Health.DefaultMaxHealth);
             _scripted.Intent = new RaiderIntent();
+            NetworkObject bag = NetworkSessionHarness.FindLootBag(_server.ServerManager.Objects.Spawned);
+            Assert.That(bag.GetComponent<LootHolder>().Slots, Is.EqualTo(new[] { new ItemStack(ItemId.ShieldTier1), new ItemStack(ItemId.ShieldCell, 2) }));
 
             NetworkManager clientA = _ownedA.NetworkManager;
             yield return _harness.WaitUntil(
@@ -177,10 +179,10 @@ namespace LightRaiders.Tests
                 {
                     NetworkObject owned = NetworkSessionHarness.FindOwnedRaider(clientA);
                     return owned != null && owned.ObjectId != deadId
-                        && owned.GetComponent<RaiderInventory>().CountOf(ItemId.ShieldCell) == StartingCells
+                        && owned.GetComponent<RaiderInventory>().CountOf(ItemId.ShieldCell) == 1
                         && !owned.GetComponent<RaiderItemUse>().IsUsing;
                 },
-                "The respawned Raider never showed four idle cells.",
+                "The respawned Raider never showed the one idle cell of the free kit.",
                 15f);
         }
 

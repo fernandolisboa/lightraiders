@@ -25,7 +25,6 @@ namespace LightRaiders.Tests
         /* Duplicated from SessionAssetPaths (same rule as NetworkSessionHarness):
          * this assembly cannot reference the editor-only LightRaiders.Editor asmdef. */
         private const string PowerPrefabPath = "Assets/LightRaiders/Prefabs/Power.prefab";
-        private const string LootBagPrefabPath = "Assets/LightRaiders/Prefabs/LootBag.prefab";
 
         private NetworkSessionHarness _harness;
         private List<GameObject> _sceneObjects;
@@ -212,45 +211,6 @@ namespace LightRaiders.Tests
                 15f);
         }
 
-        [UnityTest]
-        public IEnumerator LootBag_DespawnsAfterLifetime_AcrossViews()
-        {
-            NetworkManager server = _harness.CreateNetworkManager(withSpawner: false);
-            server.ServerManager.StartConnection();
-            yield return _harness.WaitUntil(() => server.ServerManager.Started, "Server did not start.");
-
-            NetworkManager client = _harness.CreateNetworkManager(withSpawner: false);
-            client.ClientManager.StartConnection();
-            yield return _harness.WaitUntil(() => client.ClientManager.Started, "Client did not start.");
-
-            // Spawn a bag directly with a SHORT test lifetime (the death path leaves the ~60s default).
-            const float testLifetime = 2f;
-            NetworkObject bag = SpawnLootBagWithLifetime(server, new Vector3(0f, 0f, 3f), testLifetime);
-            uint spawnTick = server.TimeManager.Tick;
-            Assert.IsNotNull(bag, "Failed to spawn the loot bag.");
-
-            // Observer sees it (anti-vacuity for the despawn below).
-            yield return _harness.WaitUntil(
-                () => NetworkSessionHarness.CountLootBags(client.ClientManager.Objects.Spawned) == 1,
-                "The observer never saw the loot bag.",
-                15f);
-
-            // It despawns everywhere after its lifetime.
-            yield return _harness.WaitUntil(
-                () => NetworkSessionHarness.CountLootBags(server.ServerManager.Objects.Spawned) == 0,
-                "The loot bag never despawned on the server.",
-                15f);
-            uint lifetimeTicks = LootBag.LifetimeTicks(server.TimeManager, testLifetime);
-            Assert.That(
-                server.TimeManager.Tick - spawnTick,
-                Is.GreaterThanOrEqualTo(lifetimeTicks),
-                "The loot bag despawned before its lifetime elapsed.");
-            yield return _harness.WaitUntil(
-                () => NetworkSessionHarness.CountLootBags(client.ClientManager.Objects.Spawned) == 0,
-                "The loot bag never despawned on the observer.",
-                15f);
-        }
-
         private Transform[] MakeSpawns(params Vector3[] positions)
         {
             Transform[] spawns = new Transform[positions.Length];
@@ -278,15 +238,6 @@ namespace LightRaiders.Tests
         {
             NetworkObject prefab = LoadPrefab(PowerPrefabPath, "Power");
             NetworkObject nob = server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
-            server.ServerManager.Spawn(nob);
-            return nob;
-        }
-
-        private NetworkObject SpawnLootBagWithLifetime(NetworkManager server, Vector3 position, float lifetimeSeconds)
-        {
-            NetworkObject prefab = LoadPrefab(LootBagPrefabPath, "LootBag");
-            NetworkObject nob = server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
-            nob.GetComponent<LootBag>().ServerInitLifetime(lifetimeSeconds);
             server.ServerManager.Spawn(nob);
             return nob;
         }
