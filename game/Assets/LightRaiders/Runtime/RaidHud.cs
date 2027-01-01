@@ -53,7 +53,7 @@ namespace LightRaiders
             }
         }
 
-        /// <summary>The gun in hand, its magazine and the ammo left for it. Empty without a Raider.</summary>
+        /// <summary>The gun in hand, and its magazine and the ammo left for it, or its heat. Empty without a Raider.</summary>
         public string WeaponText
         {
             get
@@ -65,14 +65,16 @@ namespace LightRaiders
                 if (gun.IsEmpty)
                     return "No weapon";
 
-                string text = NameOf(gun.Id);
-                if (WeaponCatalog.TryGet(gun.Id, out WeaponDefinition definition))
+                WeaponDefinition definition = WeaponCatalog.Get(gun.Id);
+                if (definition.Overheats)
                 {
-                    text += ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
-                        + " | " + NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
+                    return NameOf(gun.Id) + ": " + Mathf.CeilToInt(weapon.Heat * 100f) + "% heat"
+                        + (weapon.IsOverheated ? " | Overheated, cooling down" : string.Empty) + " | Swap (X)";
                 }
 
-                return text + (weapon.IsReloading
+                return NameOf(gun.Id) + ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
+                    + " | " + NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo)
+                    + (weapon.IsReloading
                     ? " | Reloading " + Mathf.RoundToInt(weapon.ReloadProgress * 100f) + "%"
                     : " | Reload (R), swap (X)");
             }

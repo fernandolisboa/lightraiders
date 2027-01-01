@@ -24,7 +24,7 @@ namespace LightRaiders.Core
 
         public int CountOf(ItemId id) => _slots.Where(stack => stack.Id == id).Sum(stack => stack.Count);
 
-        /// <summary>Always accepts, even beyond <see cref="Capacity"/>, so that no loot is ever destroyed.</summary>
+        /// <summary>Always accepts, even beyond <see cref="Capacity"/>, so that no loot is ever destroyed. Guns go in cold.</summary>
         public void Add(ItemStack stack)
         {
             if (!StackRules.IsValid(stack))
@@ -32,7 +32,7 @@ namespace LightRaiders.Core
             if (stack.IsFree)
                 throw new ArgumentException($"The free kit does not enter the Stash: {stack}", nameof(stack));
 
-            ItemStack left = StackRules.Fill(_slots, 0, _slots.Count, stack);
+            ItemStack left = StackRules.Fill(_slots, 0, _slots.Count, stack.WithHeat(default));
             int stackSize = ItemCatalog.Get(stack.Id).StackSize;
             while (!left.IsEmpty)
             {

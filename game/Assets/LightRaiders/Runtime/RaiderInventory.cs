@@ -71,10 +71,10 @@ namespace LightRaiders
             return true;
         }
 
-        /// <summary>Server: spends one round from the magazine of the gun in a slot, if it has any.</summary>
-        public void ServerSpendRound(int slot)
+        /// <summary>Server: takes what this tick's shot costs the gun in a slot, a round or heat.</summary>
+        public void ServerSpendShot(int slot)
         {
-            if (IsServerInitialized && _inventory.TrySpendRound(slot))
+            if (IsServerInitialized && _inventory.TrySpendShot(slot, base.TimeManager.Tick, base.TimeManager.TickRate))
                 Publish();
         }
 

@@ -14,14 +14,21 @@ namespace LightRaiders
             writer.WriteInt32(value.Count);
             writer.WriteInt32(value.Rounds);
             writer.WriteBoolean(value.IsFree);
+            writer.WriteBoolean(value.Heat != default);
+            if (value.Heat == default)
+                return;
+            writer.WriteSingle(value.Heat.Level);
+            writer.WriteUInt32(value.Heat.ShotTick);
         }
 
         public static ItemStack ReadItemStack(this Reader reader)
         {
             var id = (ItemId)reader.ReadUInt8Unpacked();
-            return id == ItemId.None
-                ? default
-                : new ItemStack(id, reader.ReadInt32(), reader.ReadInt32(), reader.ReadBoolean());
+            if (id == ItemId.None)
+                return default;
+
+            var stack = new ItemStack(id, reader.ReadInt32(), reader.ReadInt32(), reader.ReadBoolean());
+            return reader.ReadBoolean() ? stack.WithHeat(new WeaponHeat(reader.ReadSingle(), reader.ReadUInt32())) : stack;
         }
     }
 }
