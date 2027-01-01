@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Object;
+using LightRaiders.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -172,6 +173,25 @@ namespace LightRaiders.Tests
             // B's own view agrees once reconciled (it predicted nothing: its view said 'cooling down').
             Assert.That(NetworkSessionHarness.PlanarDistance(raiderB.transform.position, GateOnePos), Is.LessThan(Waygate.UseRadius + 0.5f));
             scriptedB.Intent = new RaiderIntent();
+
+            // With the Waygate Relic, B passes the cooling pair and leaves its cooldown as it was.
+            uint cooldownEnd = gateOneOnServer.CooldownEndTick;
+            int predicted = 0;
+            raiderB.GetComponent<RaiderMovement>().LocalTransit += () => predicted++;
+            NetworkSessionHarness.Wear(raiderBOnServer, ItemId.WaygateRelic);
+            yield return _harness.WaitUntil(
+                () => raiderB.GetComponent<RaiderInventory>().WornRelic == ItemId.WaygateRelic, "B never learned of the Relic.");
+            yield return _harness.WaitForServerTicks(server, 10);
+
+            scriptedB.Intent = new RaiderIntent { Interact = true };
+            yield return _harness.WaitUntil(
+                () => raiderBOnServer.GetComponent<LayerMember>().ServerLayer == InteriorLayer, "The Relic did not open the gate.");
+            scriptedB.Intent = new RaiderIntent();
+            yield return _harness.WaitForServerTicks(server, 30);
+            Assert.That(predicted, Is.EqualTo(1), "B's own view did not predict the use.");
+            Assert.That(NetworkSessionHarness.PlanarDistance(raiderB.transform.position, raiderBOnServer.transform.position), Is.LessThan(0.5f));
+            Assert.That(gateOneOnServer.CooldownEndTick, Is.EqualTo(cooldownEnd), "The use changed the cooldown.");
+            Assert.That(gateTwoOnServer.CooldownEndTick, Is.EqualTo(cooldownEnd), "The use changed the partner's cooldown.");
         }
     }
 }

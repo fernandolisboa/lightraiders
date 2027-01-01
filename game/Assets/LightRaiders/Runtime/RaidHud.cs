@@ -143,9 +143,15 @@ namespace LightRaiders
             if (gate != null)
             {
                 float remaining = gate.CooldownRemainingSeconds;
-                GUI.Label(new Rect(10f, y, 400f, 22f), remaining > 0f
-                    ? "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s"
-                    : "Waygate: ready (E)");
+                string gateLine = "Waygate: ready (E)";
+                if (remaining > 0f)
+                {
+                    gateLine = "Waygate: cooling down " + Mathf.CeilToInt(remaining) + "s";
+                    if (gate.UseBy(RaiderInventory.WornRelicOf(_owned)) != GateUse.Refused)
+                        gateLine += ", your Relic opens it (E)";
+                }
+
+                GUI.Label(new Rect(10f, y, 400f, 22f), gateLine);
                 y += 22f;
             }
 
