@@ -182,7 +182,7 @@ namespace LightRaiders.Editor
             return spawnPoints;
         }
 
-        internal static NetworkManager BuildNetworkSession(Transform[] spawnPoints)
+        public static NetworkManager BuildNetworkSession(Transform[] spawnPoints)
         {
             GameObject session = new GameObject(NetworkSessionRootName);
 
