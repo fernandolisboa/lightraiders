@@ -13,7 +13,7 @@ namespace LightRaiders.Core
             if (!EconomyTuning.Recipes.TryGetValue(item, out IReadOnlyList<ItemStack> inputs))
                 return StationRefusal.NotOffered;
 
-            return profile.Stash.Exchange(inputs, new[] { EconomyTuning.New(item) }, mustFit: true);
+            return profile.Stash.Exchange(inputs, new[] { ItemCatalog.NewStack(item) }, mustFit: true);
         }
     }
 }

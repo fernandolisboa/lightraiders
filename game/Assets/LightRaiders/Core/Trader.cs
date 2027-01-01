@@ -21,6 +21,9 @@ namespace LightRaiders.Core
             return refusal;
         }
 
+        /// <summary>What the Trader would pay for a stack of the Stash; 0 for what it does not buy.</summary>
+        public static long Pays(ItemStack stack) => (long)ItemCatalog.Get(stack.Id).Value * stack.Count;
+
         /// <summary>Sells a stack of the Stash for its value, or changes nothing. Only what has a value is bought.</summary>
         public static StationRefusal Sell(Profile profile, ItemStack stack)
         {
@@ -28,13 +31,13 @@ namespace LightRaiders.Core
             if (refusal != StationRefusal.None)
                 return refusal;
 
-            int value = ItemCatalog.Get(stack.Id).Value;
-            if (value == 0)
+            long price = Pays(stack);
+            if (price == 0)
                 return StationRefusal.NotOffered;
 
             refusal = profile.Stash.Exchange(new[] { stack }, Array.Empty<ItemStack>(), mustFit: false);
             if (refusal == StationRefusal.None)
-                profile.Lumens.Earn((long)value * stack.Count);
+                profile.Lumens.Earn(price);
             return refusal;
         }
     }

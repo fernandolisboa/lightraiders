@@ -57,6 +57,9 @@ namespace LightRaiders.Core
 
         public static IReadOnlyList<ItemDefinition> All { get; } = Array.AsReadOnly(Definitions);
 
+        /// <summary>A stack as it comes into the world, found, made or bought: a gun is loaded.</summary>
+        internal static ItemStack NewStack(ItemId id, int count = 1) => new ItemStack(id, count, Get(id).Magazine);
+
         public static bool TryGet(ItemId id, out ItemDefinition definition) => ById.TryGetValue(id, out definition);
 
         public static ItemDefinition Get(ItemId id) =>

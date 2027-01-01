@@ -107,10 +107,7 @@ namespace LightRaiders.Core
         public static IReadOnlyList<ItemStack> Yields(ItemId item) =>
             RecycleYields.TryGetValue(item, out IReadOnlyList<ItemStack> yields) ? yields : Nothing;
 
-        /// <summary>One newly made or bought item or lot. A gun comes loaded, like a found one.</summary>
-        internal static ItemStack New(ItemId item, int count = 1) => new ItemStack(item, count, ItemCatalog.Get(item).Magazine);
-
-        private static TraderOffer Offer(ItemId item, int price, int count = 1) => new TraderOffer(New(item, count), price);
+        private static TraderOffer Offer(ItemId item, int price, int count = 1) => new TraderOffer(ItemCatalog.NewStack(item, count), price);
 
         private static IReadOnlyList<ItemStack> Of(params (ItemId Item, int Count)[] stacks) =>
             Array.AsReadOnly(Array.ConvertAll(stacks, stack => new ItemStack(stack.Item, stack.Count)));
