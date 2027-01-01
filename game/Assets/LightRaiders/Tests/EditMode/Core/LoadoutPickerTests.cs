@@ -110,5 +110,50 @@ namespace LightRaiders.Tests
             stacks.Where(stack => !stack.IsEmpty)
                 .GroupBy(stack => stack.WithCount(1))
                 .ToDictionary(group => group.Key, group => group.Sum(stack => stack.Count));
+
+        [Test]
+        public void Keeping_LeavesThePicksInTheirSlots_OnAStashThatChanged()
+        {
+            var smg = new ItemStack(ItemId.Smg, rounds: 7);
+            var ring = new ItemStack(ItemId.GoldRing);
+            var picker = new LoadoutPicker(new[] { smg, ring });
+            picker.Pick(0);
+
+            LoadoutPicker next = picker.Keeping(new[] { smg, new ItemStack(ItemId.Bandage) });
+
+            Assert.That(next.Loadout[InventorySlots.FirstWeapon], Is.EqualTo(smg));
+            Assert.That(next.Stash, Is.EqualTo(new[] { new ItemStack(ItemId.Bandage) }));
+        }
+
+        [Test]
+        public void Keeping_DropsWhatTheStashNoLongerHolds_AndTakesWhatIsLeftOfAStack()
+        {
+            var picker = new LoadoutPicker(new[] { new ItemStack(ItemId.Smg, rounds: 7), new ItemStack(ItemId.Bandage, 3) });
+            picker.Pick(1);
+            picker.Pick(0);
+
+            LoadoutPicker next = picker.Keeping(new[] { new ItemStack(ItemId.Bandage, 2) });
+
+            Assert.That(next.Loadout[InventorySlots.FirstWeapon].IsEmpty, Is.True);
+            Assert.That(next.Loadout[InventorySlots.FirstCarried], Is.EqualTo(new ItemStack(ItemId.Bandage, 2)));
+            Assert.That(next.Stash, Is.Empty);
+        }
+
+        [Test]
+        public void Keeping_ReturnsWhatOnlyALostBackpackCarried()
+        {
+            var backpack = new ItemStack(ItemId.BackpackTier1);
+            var ring = new ItemStack(ItemId.GoldRing);
+            var picker = new LoadoutPicker(new[] { backpack, ring });
+            picker.Pick(1);
+            picker.Pick(0);
+            int last = InventorySlots.FirstCarried + ItemCatalog.Get(ItemId.BackpackTier1).CarriedSlots - 1;
+            Assert.That(picker.Place(InventorySlots.FirstCarried, last), Is.EqualTo(Refusal.None));
+
+            LoadoutPicker next = picker.Keeping(new[] { ring });
+
+            Assert.That(next.Loadout.All(stack => stack.IsEmpty), Is.True);
+            Assert.That(next.Stash, Is.EqualTo(new[] { ring }));
+        }
     }
 }

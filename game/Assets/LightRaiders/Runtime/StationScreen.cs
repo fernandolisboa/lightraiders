@@ -17,7 +17,7 @@ namespace LightRaiders
 
     /// <summary>
     /// The Workbench, the Recycler and the Trader (#93), as one panel whose content follows the tab. The player picks a
-    /// recipe, an offer or an item of the Stash, reads what would happen, and confirms. Every answer from the server
+    /// recipe, an offer or an item of the Stash, reads what would happen, and confirms. Every change the server makes
     /// drops the pick, so a click repeated late finds nothing to do. <see cref="FoldScreen"/> draws it; it works
     /// without its view, which tests rely on.
     /// </summary>

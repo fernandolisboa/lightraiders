@@ -293,12 +293,16 @@ namespace LightRaiders.Tests
             yield return null;
 
             screen.OpenTab(FoldTab.Workbench);
+            stations.ClickOffer(IndexOf(stations, ItemId.Smg));
+            Assert.That(stations.Details, Does.Contain("Scrap: need 8, you have 0 (8 missing)"));
+            Assert.That(stations.MayAct, Is.False);
             stations.ClickOffer(IndexOf(stations, ItemId.Medkit));
             yield return Act(player, stations);
             Assert.That(stations.Message, Is.EqualTo("Crafted: Medkit."));
 
             screen.OpenTab(FoldTab.Trader);
             screen.ClickStash(SlotOf(player, ItemId.GoldRing));
+            Assert.That(stations.Details, Does.Contain("pays 300 Lumens"));
             yield return Act(player, stations);
             stations.ClickOffer(IndexOf(stations, ItemId.Bandage));
             yield return Act(player, stations);
@@ -313,6 +317,25 @@ namespace LightRaiders.Tests
                 Is.EquivalentTo(new[] { ItemId.Medkit, ItemId.Bandage, ItemId.Scrap, ItemId.Fabric, ItemId.Electronics }));
             Assert.That(_harness.Profiles.Load(player.Id).Profile.Lumens.Amount, Is.EqualTo(285));
             Assert.That(player.Fold.Profile.Stash, Is.EqualTo(SavedStashOf(player)));
+        }
+
+        [UnityTest]
+        public IEnumerator UsingAStation_KeepsTheLoadoutBeingChosen()
+        {
+            Player player = NewPlayer(Smg, Ring);
+            yield return StartServer();
+            yield return Connect(player);
+            FoldScreen screen = player.Client.gameObject.AddComponent<FoldScreen>();
+            StationScreen stations = player.Client.GetComponent<StationScreen>();
+            yield return null;
+            screen.ClickStash(SlotOf(player, ItemId.Smg));
+
+            screen.OpenTab(FoldTab.Trader);
+            screen.ClickStash(SlotOf(player, ItemId.GoldRing));
+            yield return Act(player, stations);
+
+            Assert.That(player.Fold.Picker.Loadout[InventorySlots.FirstWeapon], Is.EqualTo(Smg));
+            Assert.That(player.Fold.Picker.Stash, Is.Empty);
         }
 
         [UnityTest]

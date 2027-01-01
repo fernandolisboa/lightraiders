@@ -30,7 +30,7 @@ namespace LightRaiders
                     var missing = Workbench.Missing(profile.Stash, item.Id);
                     foreach (ItemStack input in EconomyTuning.Recipes[item.Id])
                     {
-                        string line = ItemText.NameOf(input.Id) + ": " + profile.Stash.CountOf(input.Id) + " of " + input.Count;
+                        string line = ItemText.NameOf(input.Id) + ": need " + input.Count + ", you have " + profile.Stash.CountOf(input.Id);
                         int lacking = missing.Where(stack => stack.Id == input.Id).Sum(stack => stack.Count);
                         lines.Add(lacking > 0 ? line + " (" + lacking + " missing)" : line);
                     }
@@ -47,9 +47,10 @@ namespace LightRaiders
 
                 case StationAction.Recycle:
                     lines.Add(FoldText.ListOf(new[] { item }));
-                    lines.Add(GivenBy(item));
-                    if (item.Count > 1 && Recycler.Gives(item).Count > 0)
-                        lines.Add("One " + GivenBy(item.WithCount(1)).ToLowerInvariant());
+                    var given = Recycler.Gives(item);
+                    lines.Add(given.Count > 0 ? "Gives: " + FoldText.ListOf(given) : "Gives nothing. It only clears room.");
+                    if (item.Count > 1 && given.Count > 0)
+                        lines.Add("One gives: " + FoldText.ListOf(Recycler.Gives(item.WithCount(1))));
                     if (item.Rounds > 0)
                         lines.Add("The rounds in it are lost.");
                     break;
@@ -76,8 +77,8 @@ namespace LightRaiders
                 case StationAction.Buy: return "Bought: " + FoldText.ListOf(new[] { EconomyTuning.Offers[item.Id].Lot }) + ".";
                 case StationAction.Sell: return "Sold for " + Trader.Pays(item) + " Lumens.";
                 default:
-                    var given = Recycler.Gives(item);
-                    return given.Count > 0 ? "Recycled into " + FoldText.ListOf(given) + "." : "Thrown away.";
+                    var gained = Recycler.Gives(item);
+                    return gained.Count > 0 ? "Recycled into " + FoldText.ListOf(gained) + "." : "Thrown away.";
             }
         }
 
@@ -90,17 +91,11 @@ namespace LightRaiders
                     return action == StationAction.Sell ? "The Trader does not buy this." : "That is not offered.";
                 case StationRefusal.FreeItem: return "The free kit is worth nothing.";
                 case StationRefusal.NotInStash:
-                    return action == StationAction.Craft ? "You lack Materials for it." : "That is no longer in your Stash.";
+                    return action == StationAction.Craft ? "You don't have everything this recipe needs." : "That is no longer in your Stash.";
                 case StationRefusal.TooFewLumens: return "Not enough Lumens.";
                 case StationRefusal.NoRoom: return "No room in your Stash for it.";
                 default: return "The host did not do that.";
             }
-        }
-
-        private static string GivenBy(ItemStack stack)
-        {
-            var given = Recycler.Gives(stack);
-            return given.Count > 0 ? "Gives: " + FoldText.ListOf(given) : "Gives nothing. It only clears room.";
         }
     }
 }

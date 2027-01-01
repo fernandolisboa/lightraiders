@@ -50,7 +50,7 @@ namespace LightRaiders.Editor
             Text owned = ScreenBuilder.CreateHeading("Owned", stash, ScreenBuilder.Margin, font);
             ItemTile[] stashTiles = new ItemTile[StashTileCount];
             float y = ScreenBuilder.AddTiles(
-                stash, "Click an item", ScreenBuilder.Margin + ScreenBuilder.HeadingHeight, stashTiles, 0, StashTileCount, StashColumns, font);
+                stash, "Your items", ScreenBuilder.Margin + ScreenBuilder.HeadingHeight, stashTiles, 0, StashTileCount, StashColumns, font);
             ScreenBuilder.SetHeight(stash, y + ScreenBuilder.Margin);
 
             RectTransform loadout = ScreenBuilder.CreatePanel(

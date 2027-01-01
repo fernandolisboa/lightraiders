@@ -43,7 +43,10 @@ namespace LightRaiders
         /// <summary>The server's latest word; empty before <see cref="HasProfile"/>.</summary>
         public ProfileBroadcast Profile { get; private set; }
 
-        /// <summary>The loadout being chosen; null before <see cref="HasProfile"/>. A new profile starts it over.</summary>
+        /// <summary>
+        /// The loadout being chosen; null before <see cref="HasProfile"/>. A new profile starts it over, unless a
+        /// station made it: then the picks stay, as far as the Stash still holds them.
+        /// </summary>
         public LoadoutPicker Picker { get; private set; }
 
         public bool IsInFold => !Profile.IsInRaid;
@@ -154,7 +157,8 @@ namespace LightRaiders
         private void OnProfile(ProfileBroadcast message, Channel channel)
         {
             Profile = message;
-            Picker = new LoadoutPicker(message.Stash);
+            // The profile of a station request arrives before its reply.
+            Picker = IsAwaitingStation && Picker != null ? Picker.Keeping(message.Stash) : new LoadoutPicker(message.Stash);
             JoinRefusal = JoinRefusal.None;
             IsEntering = false;
             if (message.IsInRaid)
