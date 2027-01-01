@@ -59,6 +59,26 @@ namespace LightRaiders.Core
             return true;
         }
 
+        /// <summary>
+        /// Takes some stacks and adds others as one change, or changes nothing. With <paramref name="mustFit"/>, the
+        /// change never leaves more slots in use than <see cref="Capacity"/>, or than were already in use.
+        /// </summary>
+        internal StationRefusal Exchange(IReadOnlyList<ItemStack> taken, IReadOnlyList<ItemStack> added, bool mustFit)
+        {
+            var after = new Stash();
+            after._slots.AddRange(_slots);
+            if (!after.TryTake(taken.ToArray()))
+                return StationRefusal.NotInStash;
+            foreach (ItemStack stack in added)
+                after.Add(stack);
+            if (mustFit && after._slots.Count > Math.Max(_slots.Count, Capacity))
+                return StationRefusal.NoRoom;
+
+            _slots.Clear();
+            _slots.AddRange(after._slots);
+            return StationRefusal.None;
+        }
+
         /// <summary>From the last slot back, where the partial stack is.</summary>
         private static bool Remove(List<ItemStack> slots, ItemStack wanted)
         {
