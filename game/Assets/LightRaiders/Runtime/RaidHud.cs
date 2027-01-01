@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using FishNet.Managing;
 using FishNet.Object;
 using LightRaiders.Core;
@@ -65,11 +64,11 @@ namespace LightRaiders
                 if (gun.IsEmpty)
                     return "No weapon";
 
-                string text = NameOf(gun.Id);
+                string text = ItemText.NameOf(gun.Id);
                 if (WeaponCatalog.TryGet(gun.Id, out WeaponDefinition definition))
                 {
                     text += ": " + gun.Rounds + "/" + ItemCatalog.Get(gun.Id).Magazine
-                        + " | " + NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
+                        + " | " + ItemText.NameOf(definition.Ammo) + ": " + _owned.GetComponent<RaiderInventory>().CountOf(definition.Ammo);
                 }
 
                 return text + (weapon.IsReloading
@@ -77,9 +76,6 @@ namespace LightRaiders
                     : " | Reload (R), swap (X)");
             }
         }
-
-        /// <summary>"Light Ammo" for LightAmmo.</summary>
-        private static string NameOf(ItemId id) => Regex.Replace(id.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
 
         private void Update()
         {
@@ -170,7 +166,7 @@ namespace LightRaiders
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
             {
-                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + NameOf(use.Item)
+                GUI.Label(new Rect(10f, y, 500f, 22f), "Using a " + ItemText.NameOf(use.Item)
                     + ": " + Mathf.RoundToInt(use.Progress * 100f) + "% (can't fire)");
                 y += 22f;
             }
