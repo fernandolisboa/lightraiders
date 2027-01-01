@@ -8,6 +8,9 @@ namespace LightRaiders.Tests
 {
     public sealed class LoadoutsTests
     {
+        /// <summary>The free kit, and things that are not free, some of them in the Safe Pocket.</summary>
+        private static readonly IReadOnlyList<ItemStack> Carrying = CreateCarrying();
+
         [Test]
         public void TheFreeKit_IsAPistolWith36Rounds_AShieldAndAShieldCell_AllFree()
         {
@@ -22,24 +25,39 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void TheTestLoadout_AddsALoadedSmg_ShieldCells_BandagesAndAHatchKey_ToTheFreeKit()
+        public void WithFreeKit_AnEmptyLoadout_IsTheFreeKit()
         {
-            Assert.That(Inventory.TryRestore(Loadouts.Test, out Inventory loadout), Is.True);
+            Assert.That(Loadouts.WithFreeKit(new Inventory()), Is.EqualTo(Loadouts.FreeKit));
+        }
 
-            Assert.That(loadout.Slots.Where(stack => stack.IsFree), Is.EquivalentTo(Loadouts.FreeKit.Where(stack => !stack.IsEmpty)));
+        [Test]
+        public void WithFreeKit_FillsInOnlyWhatIsMissing()
+        {
+            var smg = new ItemStack(ItemId.Smg, rounds: 3);
+            var shield = new ItemStack(ItemId.ShieldTier2);
+            var cell = new ItemStack(ItemId.ShieldCell, 2);
+
+            Assert.That(FreeWith((InventorySlots.FirstWeapon + 1, smg)), Is.EquivalentTo(new[] { ItemId.ShieldTier1, ItemId.ShieldCell }));
+            Assert.That(FreeWith((InventorySlots.Shield, shield)), Is.EquivalentTo(new[] { ItemId.Pistol, ItemId.LightAmmo, ItemId.ShieldCell }));
+            Assert.That(FreeWith((InventorySlots.FirstSafePocket, cell)), Is.EquivalentTo(new[] { ItemId.Pistol, ItemId.LightAmmo, ItemId.ShieldTier1 }));
             Assert.That(
-                loadout.Slots.Where(stack => !stack.IsEmpty && !stack.IsFree),
-                Is.EquivalentTo(new[]
-                {
-                    new ItemStack(ItemId.Smg, rounds: 30), new ItemStack(ItemId.ShieldCell, 3), new ItemStack(ItemId.Bandage, 2),
-                    new ItemStack(ItemId.HatchKey)
-                }));
+                FreeWith((InventorySlots.FirstWeapon, smg), (InventorySlots.Shield, shield), (InventorySlots.FirstCarried, cell)), Is.Empty);
+        }
+
+        [Test]
+        public void WithFreeKit_KeepsWhatWasBrought_AndLeavesOutWhatFindsNoSlot()
+        {
+            (int, ItemStack)[] full = Enumerable.Range(InventorySlots.FirstCarried, InventorySlots.BaseCarried)
+                .Select(slot => (slot, new ItemStack(ItemId.GoldRing)))
+                .ToArray();
+
+            Assert.That(FreeWith(full), Is.EquivalentTo(new[] { ItemId.Pistol, ItemId.ShieldTier1 }));
         }
 
         [Test]
         public void AfterDeath_IsTheFreeKit_AndWhatTheSafePocketHeld()
         {
-            ItemStack[] died = Loadouts.Test.ToArray();
+            ItemStack[] died = Carrying.ToArray();
             died[InventorySlots.FirstWeapon] = new ItemStack(ItemId.Smg, rounds: 30);
 
             ItemStack[] expected = Loadouts.FreeKit.ToArray();
@@ -57,7 +75,7 @@ namespace LightRaiders.Tests
             for (int seed = 0; seed < 100; seed++)
             {
                 var random = new Random(seed);
-                Inventory.TryRestore(Loadouts.Test, out Inventory raider);
+                Inventory.TryRestore(Carrying, out Inventory raider);
                 var ground = new LootPile();
                 ground.Add(new ItemStack(ItemId.BackpackTier2));
                 Dictionary<ItemId, int> owned = Owned(raider, ground);
@@ -100,6 +118,31 @@ namespace LightRaiders.Tests
             }
 
             Assert.That(pocketedFree, Is.GreaterThan(0), "No death had a free item in the Safe Pocket.");
+        }
+
+        private static ItemStack[] CreateCarrying()
+        {
+            ItemStack[] slots = Loadouts.FreeKit.ToArray();
+            slots[InventorySlots.FirstWeapon + 1] = new ItemStack(ItemId.Smg, rounds: 30);
+            slots[InventorySlots.FirstCarried + 2] = new ItemStack(ItemId.ShieldCell, 3);
+            slots[InventorySlots.FirstSafePocket] = new ItemStack(ItemId.Bandage, 2);
+            slots[InventorySlots.FirstSafePocket + 1] = new ItemStack(ItemId.HatchKey);
+            return slots;
+        }
+
+        /// <summary>The free items that come with a loadout, after checking that the rest is still where it was.</summary>
+        private static ItemId[] FreeWith(params (int Slot, ItemStack Stack)[] brought)
+        {
+            var slots = new ItemStack[InventorySlots.Count];
+            foreach ((int slot, ItemStack stack) in brought)
+                slots[slot] = stack;
+            Assert.That(Inventory.TryRestore(slots, out Inventory loadout), Is.True);
+
+            IReadOnlyList<ItemStack> entering = Loadouts.WithFreeKit(loadout);
+
+            Assert.That(Inventory.TryRestore(entering, out _), Is.True);
+            Assert.That(entering.Select(stack => stack.IsFree ? default : stack), Is.EqualTo(slots));
+            return entering.Where(stack => stack.IsFree).Select(stack => stack.Id).ToArray();
         }
 
         private static Dictionary<ItemId, int> Owned(Inventory raider, LootPile ground) =>
