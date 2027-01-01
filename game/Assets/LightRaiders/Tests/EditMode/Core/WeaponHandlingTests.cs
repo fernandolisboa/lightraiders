@@ -76,19 +76,22 @@ namespace LightRaiders.Tests
         }
 
         [Test]
-        public void TappingTheTrigger_IsNeverFasterThanHoldingIt()
+        public void TappingOrPausing_SavesUpNoShots()
         {
             Arrange((0, Gun(ItemId.AssaultRifle, 30)));
             var random = new Random(1);
-            int shots = 0;
+            var shots = new List<uint>();
 
-            for (int i = 0; i < 3 * TicksPerSecond; i++)
+            for (int i = 0; i < 4 * TicksPerSecond; i++)
             {
-                if (Tick(fire: random.Next(4) > 0))
-                    shots++;
+                bool pause = i >= TicksPerSecond && i < 2 * TicksPerSecond;
+                if (Tick(fire: !pause && random.Next(4) > 0))
+                    shots.Add(_tick);
             }
 
-            Assert.That(shots, Is.InRange(10, 22));
+            Assert.That(shots.Count, Is.GreaterThan(10));
+            // 30 ticks for 7 shots: 4 or 5 apart.
+            Assert.That(shots.Zip(shots.Skip(1), (a, b) => b - a).Min(), Is.GreaterThanOrEqualTo(4u));
         }
 
         [Test]
@@ -228,6 +231,20 @@ namespace LightRaiders.Tests
 
             Assert.That(InHand, Is.EqualTo(Gun(ItemId.Smg, 1)), "The ammo went into the other gun.");
             Assert.That(_inventory.CountOf(ItemId.LightAmmo), Is.EqualTo(20));
+        }
+
+        [Test]
+        public void AGunThatReplacesTheOneBeingReloaded_CanBeReloadedInTheSameTick()
+        {
+            Arrange((0, Gun(ItemId.Pistol, 5)), (Carried, new ItemStack(ItemId.LightAmmo, 40)), (Carried + 1, Gun(ItemId.Smg, 1)));
+            Reload();
+            Wait(10);
+
+            Assert.That(_inventory.Swap(0, Carried + 1), Is.EqualTo(Refusal.None));
+            Reload();
+            Wait(TicksPerSecond * 3);
+
+            Assert.That(InHand, Is.EqualTo(Gun(ItemId.Smg, 30)));
         }
 
         [Test]

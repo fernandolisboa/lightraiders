@@ -119,7 +119,7 @@ namespace LightRaiders
             uint tick = base.TimeManager.Tick;
             if (!_handling.TryFire(_inventory.Slots, tick, out WeaponDefinition weapon))
                 return;
-            _inventory.ServerTrySpendRound(_handling.Slot);
+            _inventory.ServerSpendRound(_handling.Slot);
             LastShotTick = tick;
 
             for (int pellet = 0; pellet < weapon.Pellets; pellet++)

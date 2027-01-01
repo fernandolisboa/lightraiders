@@ -48,7 +48,10 @@ namespace LightRaiders.Tests
                 double span = (rounds - 1) * _server.TimeManager.TickRate / weapon.ShotsPerSecond;
                 Assert.That((double)(ticks[rounds - 1] - ticks[0]), Is.InRange(span - 1, span + 5), name + " missed its rate.");
 
-                Assert.That(shots.Values.Max(shot => Mathf.Abs(shot.Degrees)), Is.LessThanOrEqualTo(weapon.SpreadDegrees + 0.5f), name);
+                // The outermost of several pellets is never further in than its own share of the spread.
+                float leastSpread = weapon.Pellets > 1 ? weapon.SpreadDegrees * (1f - 2f / weapon.Pellets) : 0f;
+                Assert.That(
+                    shots.Values.Max(shot => shot.Degrees), Is.InRange(leastSpread - 0.5f, weapon.SpreadDegrees + 0.5f), name + " missed its spread.");
                 // Polling can miss the last ticks of a flight, and the last tick is not flown.
                 Assert.That(
                     shots.Values.Max(shot => shot.Distance), Is.InRange(weapon.RangeMeters - 2.5f, weapon.RangeMeters + 0.5f), name + " missed its range.");

@@ -42,7 +42,7 @@ namespace LightRaiders.Core
         public void BeginReload(IReadOnlyList<ItemStack> slots, uint tick)
         {
             ItemStack gun = slots[Slot];
-            if (IsReloading
+            if ((IsReloading && gun == _reloading)
                 || !WeaponCatalog.TryGet(gun.Id, out WeaponDefinition weapon)
                 || gun.Rounds >= ItemCatalog.Get(gun.Id).Magazine
                 || Inventory.CountOf(slots, weapon.Ammo) == 0)

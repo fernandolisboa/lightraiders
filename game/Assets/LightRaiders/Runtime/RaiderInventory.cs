@@ -72,13 +72,10 @@ namespace LightRaiders
         }
 
         /// <summary>Server: spends one round from the magazine of the gun in a slot, if it has any.</summary>
-        public bool ServerTrySpendRound(int slot)
+        public void ServerSpendRound(int slot)
         {
-            if (!IsServerInitialized || !_inventory.TrySpendRound(slot))
-                return false;
-
-            Publish();
-            return true;
+            if (IsServerInitialized && _inventory.TrySpendRound(slot))
+                Publish();
         }
 
         /// <summary>Server: fills the magazine of the gun in a slot with carried ammo, as far as there is any.</summary>
