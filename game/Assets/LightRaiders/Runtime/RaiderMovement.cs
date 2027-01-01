@@ -33,6 +33,7 @@ namespace LightRaiders
         private IRaiderIntentProvider _intentProvider;
         private RaiderWeapon _weapon;
         private RaiderItemUse _itemUse;
+        private RaiderInventory _inventory;
 
         private float _verticalVelocity;
 
@@ -172,6 +173,14 @@ namespace LightRaiders
 
             _intentProvider ??= GetComponent<IRaiderIntentProvider>();
             RaiderIntent intent = _intentProvider != null ? _intentProvider.GetIntent() : _neutralIntent;
+            _inventory ??= GetComponent<RaiderInventory>();
+            if (_inventory != null && _inventory.IsScreenOpen)
+            {
+                // The mouse is busy with the inventory (#89): walk, but don't fire or turn.
+                intent.FirePressed = false;
+                intent.AimPoint = _neutralIntent.AimPoint;
+            }
+
             return new ReplicateData(intent);
         }
 

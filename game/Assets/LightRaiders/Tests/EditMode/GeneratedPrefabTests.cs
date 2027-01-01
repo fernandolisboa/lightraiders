@@ -1,4 +1,5 @@
 using FishNet.Object;
+using FishNet.Observing;
 using LightRaiders.Core;
 using LightRaiders.Editor;
 using NUnit.Framework;
@@ -75,6 +76,17 @@ namespace LightRaiders.Tests
             Assert.That(
                 System.Array.FindIndex(startOrder, behaviour => behaviour is Health),
                 Is.LessThan(System.Array.FindIndex(startOrder, behaviour => behaviour is RaiderInventory)));
+        }
+
+        [Test]
+        public void LootBag_HoldsItems_ForItsLayerAlone()
+        {
+            GameObject bag = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.LootBagPrefab);
+            SerializedProperty conditions = new SerializedObject(bag.GetComponent<NetworkObserver>()).FindProperty("_observerConditions");
+
+            Assert.That(bag.GetComponent<LootHolder>(), Is.Not.Null);
+            Assert.That(conditions.arraySize, Is.EqualTo(1));
+            Assert.That(conditions.GetArrayElementAtIndex(0).objectReferenceValue, Is.InstanceOf<LayerCondition>());
         }
 
         [Test]

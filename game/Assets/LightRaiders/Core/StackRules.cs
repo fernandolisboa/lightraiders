@@ -63,5 +63,16 @@ namespace LightRaiders.Core
 
             return added;
         }
+
+        /// <summary>Puts a whole valid stack into slots that have no limit, adding slots for what does not fit.</summary>
+        internal static void FillOrGrow(List<ItemStack> slots, ItemStack added)
+        {
+            ItemStack left = Fill(slots, 0, slots.Count, added);
+            while (!left.IsEmpty)
+            {
+                slots.Add(default);
+                left = Fill(slots, slots.Count - 1, 1, left);
+            }
+        }
     }
 }

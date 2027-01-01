@@ -98,7 +98,8 @@ namespace LightRaiders.Editor
         /// </summary>
         internal static bool IsGeneratedSessionRoot(string name)
             => name == NetworkSessionRootName || name == RaiderCameraRigName || name == DefaultCameraName
-                || name == HudGenerator.ScreenHudRootName || name == HudGenerator.WorldBarsRootName;
+                || name == HudGenerator.ScreenHudRootName || name == HudGenerator.WorldBarsRootName
+                || name == InventoryScreenGenerator.RootName;
 
         private static Transform[] BuildArena(out Transform[] targetPosts, out PatrolRoute patrolRoute)
         {

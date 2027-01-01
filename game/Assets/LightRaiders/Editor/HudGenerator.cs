@@ -48,6 +48,7 @@ namespace LightRaiders.Editor
             SessionAssetPaths.EnsureAllFolders();
             BuildScreenHud(networkManager);
             BuildWorldBars(networkManager);
+            InventoryScreenGenerator.Build(networkManager);
         }
 
         private static void BuildScreenHud(NetworkManager networkManager)

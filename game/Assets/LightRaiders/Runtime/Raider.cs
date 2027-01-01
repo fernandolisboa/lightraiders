@@ -1,3 +1,5 @@
+using FishNet.Managing;
+using FishNet.Object;
 using UnityEngine;
 
 namespace LightRaiders
@@ -18,5 +20,20 @@ namespace LightRaiders
         /// Falls back to the root on prefabs generated before the child existed.
         /// </summary>
         public Transform VisualTransform => _graphics != null ? _graphics : transform;
+
+        /// <summary>The Raider this client owns, or null while it has none.</summary>
+        public static NetworkObject FindOwned(NetworkManager networkManager)
+        {
+            if (networkManager == null || !networkManager.Initialized)
+                return null;
+
+            foreach (NetworkObject networkObject in networkManager.ClientManager.Objects.Spawned.Values)
+            {
+                if (networkObject != null && networkObject.IsOwner && networkObject.GetComponent<Raider>() != null)
+                    return networkObject;
+            }
+
+            return null;
+        }
     }
 }

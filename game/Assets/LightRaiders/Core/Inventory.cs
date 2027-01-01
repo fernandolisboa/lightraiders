@@ -17,7 +17,11 @@ namespace LightRaiders.Core
         NotWearable,
         WrongSlot,
         SafePocketForbids,
-        BackpackTooSmall
+        BackpackTooSmall,
+        NoRoom,
+        /// <summary>Somebody else was faster, or something else lies there now.</summary>
+        AlreadyTaken,
+        OutOfReach
     }
 
     /// <summary>
@@ -102,6 +106,9 @@ namespace LightRaiders.Core
             return refusal;
         }
 
+        /// <summary>Removes a whole stack, however many there are.</summary>
+        public Refusal TakeAll(int slot, out ItemStack taken) => Take(slot, Exists(slot) ? _slots[slot].Count : 0, out taken);
+
         /// <summary>
         /// Consumes from the carried slots before the Safe Pocket, free stacks first. All or nothing, and never what
         /// can be worn.
@@ -165,6 +172,13 @@ namespace LightRaiders.Core
                 return Refusal.StackFull;
 
             return Apply(from, source.WithCount(source.Count - moved), to, target.WithCount(target.Count + moved));
+        }
+
+        /// <summary>Puts an item where another may be: a <see cref="Move"/>, or a trade if the two don't stack.</summary>
+        public Refusal Place(int from, int to)
+        {
+            Refusal refusal = Move(from, to);
+            return refusal == Refusal.Occupied ? Swap(from, to) : refusal;
         }
 
         /// <summary>Part of a stack into an empty slot.</summary>
@@ -278,7 +292,8 @@ namespace LightRaiders.Core
             return true;
         }
 
-        private static int CarriedSlotsWith(ItemStack backpack) =>
+        /// <summary>How many carried slots there are with this backpack, or with an empty stack for none.</summary>
+        public static int CarriedSlotsWith(ItemStack backpack) =>
             backpack.IsEmpty ? InventorySlots.BaseCarried : ItemCatalog.Get(backpack.Id).CarriedSlots;
 
         private static Refusal CheckSlot(int slot, ItemStack stack)

@@ -84,7 +84,7 @@ namespace LightRaiders
         private void Update()
         {
             if (_owned == null || !_owned.IsSpawned)
-                Acquire(FindOwnedRaider());
+                Acquire(Raider.FindOwned(_networkManager));
 
             if (_owned == null)
                 return;
@@ -113,20 +113,6 @@ namespace LightRaiders
         }
 
         private void OnDisable() => Acquire(null);
-
-        private NetworkObject FindOwnedRaider()
-        {
-            if (_networkManager == null || !_networkManager.Initialized)
-                return null;
-
-            foreach (NetworkObject networkObject in _networkManager.ClientManager.Objects.Spawned.Values)
-            {
-                if (networkObject != null && networkObject.IsOwner && networkObject.GetComponent<Raider>() != null)
-                    return networkObject;
-            }
-
-            return null;
-        }
 
         private void OnGUI()
         {
@@ -174,6 +160,12 @@ namespace LightRaiders
             y += 22f;
             GUI.Label(new Rect(10f, y, 800f, 22f), ItemsText);
             y += 22f;
+
+            if (LootHolder.FindInReach(_ownedMovement, holder => holder.HasItems) != null)
+            {
+                GUI.Label(new Rect(10f, y, 400f, 22f), "Items in reach (Tab to open)");
+                y += 22f;
+            }
 
             RaiderItemUse use = _owned.GetComponent<RaiderItemUse>();
             if (use.IsUsing)
