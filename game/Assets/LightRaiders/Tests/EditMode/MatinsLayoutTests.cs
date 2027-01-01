@@ -190,6 +190,57 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void EveryDistrictInteriorAndTheUndercroft_HasItsLootContainers()
+        {
+            foreach (District district in _layout.Root.GetComponentsInChildren<District>(true))
+                Assert.That(_layout.ContainerPosts.Count(post => post.GetComponentInParent<District>() == district), Is.EqualTo(2), district.name);
+
+            foreach (LayerInfo layer in Layers.Where(l => l.LayerId != LayerMember.Surface))
+            {
+                (int min, int max) = layer.Size == LayerSize.Small ? (1, 2) : layer.Size == LayerSize.Large ? (3, 4) : (3, 3);
+                Assert.That(_layout.ContainerPosts.Count(post => LayerOf(post) == layer.LayerId), Is.InRange(min, max), layer.DisplayName);
+            }
+        }
+
+        [Test]
+        public void LootContainers_AreOutOfReachOfDoorsGatesHatchesExfilsAndEachOther()
+        {
+            const float reach = LootContainer.ChannelRadius;
+            Transform[] containers = _layout.ContainerPosts;
+            foreach (Transform container in containers)
+            {
+                AssertClear(container, Doors.Select(door => door.transform), Door.UseRadius + reach);
+                AssertClear(container, _layout.WaygatePosts, Waygate.UseRadius + reach);
+                AssertClear(container, _layout.HatchPosts, Hatch.ChannelRadius + reach);
+                AssertClear(container, _layout.ExfilPosts, ExfilSite.ZoneRadius);
+                AssertClear(container, containers.Where(other => other != container), LootHolder.Reach * 2f);
+            }
+        }
+
+        private static void AssertClear(Transform container, IEnumerable<Transform> others, float distance)
+        {
+            foreach (Transform other in others)
+            {
+                Vector3 offset = other.position - container.position;
+                offset.y = 0f;
+                Assert.That(offset.magnitude, Is.GreaterThan(distance), container.position + " is in reach of " + other.name + ".");
+            }
+        }
+
+        [Test]
+        public void ARaiderCanWalkToEveryLootContainer_FromADoorOrASpawnOfItsLayer()
+        {
+            BuildNavMesh();
+            foreach (Transform container in _layout.ContainerPosts)
+            {
+                int layer = LayerOf(container);
+                Vector3 entry = layer == LayerMember.Surface ? _layout.SpawnPoints[0].position : Doors.First(door => door.LayerId == layer).ExitPosition;
+                Assert.That(IsWalkable(container.position), Is.True, container.position + " is not walkable.");
+                Assert.That(HasPath(entry, container.position), Is.True, "No way from " + entry + " to " + container.position + ".");
+            }
+        }
+
+        [Test]
         public void PatrolRoutes_AreOnePerDistrictAndOneInTheUndercroft_AndWalkableAllTheWay()
         {
             PatrolRoute[] routes = _layout.PatrolRoutes;

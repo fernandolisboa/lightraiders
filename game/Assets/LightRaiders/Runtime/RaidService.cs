@@ -119,6 +119,8 @@ namespace LightRaiders
                 ClearGround();
                 foreach (NetworkObject site in Spawned<ExfilSite>())
                     site.GetComponent<ExfilSite>().ServerCancelCall();
+                foreach (NetworkObject container in Spawned<LootContainer>())
+                    container.GetComponent<LootContainer>().ServerClose();
                 ExtractionService extraction = ExtractionService.Of(_networkManager);
                 if (extraction != null)
                     extraction.ServerRaidEnded();

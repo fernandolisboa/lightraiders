@@ -25,6 +25,8 @@ namespace LightRaiders
         public const float WaygateHudRadius = 6f;
         /// <summary>The Hatch prompt shows while the Raider is this close to a Hatch.</summary>
         public const float HatchHudRadius = 4f;
+        /// <summary>The same for a loot container.</summary>
+        public const float ContainerHudRadius = 4f;
 
         private NetworkObject _owned;
         private RaiderMovement _ownedMovement;
@@ -160,6 +162,22 @@ namespace LightRaiders
             if (LootHolder.FindInReach(_ownedMovement, holder => holder.HasItems) != null)
             {
                 GUI.Label(new Rect(10f, y, 400f, 22f), "Items in reach (Tab to open)");
+                y += 22f;
+            }
+
+            // A container (#90) nobody has searched yet. Once open, it is the line above.
+            LootContainer container = LootContainer.FindNearest(_owned.transform.position, _networkManager, ContainerHudRadius);
+            if (container != null && !container.IsOpen)
+            {
+                string containerLine = "Container nearby (E to search)";
+                if (container.IsChannelling)
+                {
+                    containerLine = container.ChannellerId == _owned.ObjectId
+                        ? "Searching: " + Mathf.RoundToInt(container.ChannelProgress * 100f) + "% (stay close, don't get hit)"
+                        : "Container: someone is searching it";
+                }
+
+                GUI.Label(new Rect(10f, y, 500f, 22f), containerLine);
                 y += 22f;
             }
 

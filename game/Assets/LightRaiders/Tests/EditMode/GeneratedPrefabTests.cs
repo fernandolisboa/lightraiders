@@ -78,15 +78,26 @@ namespace LightRaiders.Tests
                 Is.LessThan(System.Array.FindIndex(startOrder, behaviour => behaviour is RaiderInventory)));
         }
 
-        [Test]
-        public void LootBag_HoldsItems_ForItsLayerAlone()
+        [TestCase(SessionAssetPaths.LootBagPrefab)]
+        [TestCase(SessionAssetPaths.LootContainerPrefab)]
+        public void Holder_HoldsItems_ForItsLayerAlone(string path)
         {
-            GameObject bag = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.LootBagPrefab);
-            SerializedProperty conditions = new SerializedObject(bag.GetComponent<NetworkObserver>()).FindProperty("_observerConditions");
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            SerializedProperty conditions = new SerializedObject(prefab.GetComponent<NetworkObserver>()).FindProperty("_observerConditions");
 
-            Assert.That(bag.GetComponent<LootHolder>(), Is.Not.Null);
+            Assert.That(prefab.GetComponent<LootHolder>(), Is.Not.Null);
             Assert.That(conditions.arraySize, Is.EqualTo(1));
             Assert.That(conditions.GetArrayElementAtIndex(0).objectReferenceValue, Is.InstanceOf<LayerCondition>());
+        }
+
+        [Test]
+        public void LootContainer_HasALidToOpen_AndBlocksNothing()
+        {
+            GameObject container = AssetDatabase.LoadAssetAtPath<GameObject>(SessionAssetPaths.LootContainerPrefab);
+            Object lid = new SerializedObject(container.GetComponent<LootContainer>()).FindProperty("_lid").objectReferenceValue;
+
+            Assert.That(lid, Is.EqualTo(container.transform.Find("Lid").gameObject));
+            Assert.That(container.GetComponentInChildren<Collider>(), Is.Null);
         }
 
         [Test]

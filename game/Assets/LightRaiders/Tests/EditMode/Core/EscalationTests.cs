@@ -14,14 +14,21 @@ namespace LightRaiders.Tests
 
         [TestCase(1)]
         [TestCase(30)]
-        public void Escalation_Reaches80_After12MinutesWithNoEvents(int ticksPerSecond)
+        public void Escalation_Reaches80_AfterTheTimeRampWithNoEvents(int ticksPerSecond)
         {
             var escalation = new Escalation();
 
-            for (int tick = 0; tick < 12 * 60 * ticksPerSecond; tick++)
+            for (int tick = 0; tick < ChoirTuning.TimeRampSeconds * ticksPerSecond; tick++)
                 escalation.Advance(1.0 / ticksPerSecond);
 
             Assert.That(escalation.Value, Is.EqualTo(80f).Within(0.001f));
+        }
+
+        [Test]
+        public void TheFirstThrone_IsDueAt20Minutes_WithNoEvents()
+        {
+            Assert.That(ChoirTuning.TimeRampSeconds, Is.EqualTo(20 * 60));
+            Assert.That(ChoirTuning.TimeRampEscalation, Is.EqualTo(ChoirTuning.UnlocksAt(ChoirRank.Throne)));
         }
 
         [Test]

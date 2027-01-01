@@ -52,6 +52,19 @@ namespace LightRaiders.Tests
         }
 
         [Test]
+        public void Clear_EmptiesEverySlot_AndWhatComesNextStartsFromTheFirst()
+        {
+            LootPile pile = PileOf(Ring, new ItemStack(ItemId.Camera));
+
+            pile.Clear();
+
+            Assert.That(pile.Slots, Is.EqualTo(new ItemStack[2]));
+            Assert.That(pile.TakeInto(new Inventory(), 0, ItemId.GoldRing), Is.EqualTo(Refusal.AlreadyTaken));
+            pile.Add(new ItemStack(ItemId.MusicBox));
+            Assert.That(pile.Slots, Is.EqualTo(new[] { new ItemStack(ItemId.MusicBox), default }));
+        }
+
+        [Test]
         public void TwoTakersOfTheSameItem_GetOneBetweenThem()
         {
             LootPile pile = PileOf(Ring);

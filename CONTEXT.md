@@ -113,6 +113,10 @@ The between-raid crafting station at the player's base. Crafting happens only he
 The between-raid station that breaks any item into Materials. What makes junk worth carrying home. Materials and ammo leave nothing behind, so recycling them only clears room in the Stash. The rounds in a recycled gun are lost.
 _Avoid_: Scrapper, salvage
 
+**Container**:
+A fixed place to loot. One Raider searches it for a moment, and then what it holds is open to everyone in its Layer. Its loot is rolled once per raid, and riskier places roll better loot.
+_Avoid_: Chest, crate, box
+
 **Loot families**:
 Every item belongs to one of six: Materials (craft inputs), Valuables (exist to be recycled or sold), Equipment (guns, shields, backpacks), Consumables (healing, utility), Choir Remnants, Relics.
 

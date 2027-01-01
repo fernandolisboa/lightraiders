@@ -256,7 +256,7 @@ namespace LightRaiders
 
         /// <summary>
         /// One interact press: a door if one is in reach, otherwise a Waygate,
-        /// otherwise a Hatch or an Exfil site (server only).
+        /// otherwise a Hatch, an Exfil site or a loot container (server only).
         /// Doors are static scene data, so every runner resolves them the same way.
         /// A Waygate's readiness and the worn Relic are server state: the server decides, the owner
         /// predicts from its replicated view, and spectators wait for correction.
@@ -278,8 +278,8 @@ namespace LightRaiders
             Waygate gate = Waygate.FindUsable(transform.position, base.NetworkManager, myLayer);
             if (gate == null)
             {
-                /* Hatch (#39) then Exfil (#38): neither moves anybody at the press,
-                 * so nothing is predicted - the server starts the channel or calls
+                /* Hatch (#39), Exfil (#38), then container (#90): none moves anybody at the
+                 * press, so nothing is predicted - the server starts the channel or calls
                  * the site, and observers see it through the fixture's SyncVars. */
                 if (IsServerInitialized)
                 {
@@ -299,6 +299,13 @@ namespace LightRaiders
                     /* A successful call consumes the press (the latch), so a held key
                      * never re-calls the site the moment it returns to Idle. */
                     if (site != null && LayerMember.ServerLayerOf(site) == LayerMember.ServerLayerOf(this) && site.ServerCall())
+                    {
+                        _interactLatched = true;
+                        return;
+                    }
+
+                    LootContainer container = LootContainer.FindNearest(transform.position, base.NetworkManager, LootContainer.UseRadius);
+                    if (container != null && container.ServerTryStartChannel(base.NetworkObject))
                         _interactLatched = true;
                 }
                 return;
