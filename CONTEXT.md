@@ -73,7 +73,7 @@ The connective Layer beneath a map's Surface: a tunnel network with entrances in
 _Avoid_: Tunnels, sewers, underground, catacombs
 
 **Waygate**:
-A fixed teleporter linking two points on a map. Only 1–3 exist per map, and any player's use puts that gate on a shared cooldown.
+A fixed teleporter linking two points on a map. Only 1–3 exist per map, and any player's use of a ready gate puts the linked pair on a shared cooldown, which only a Relic gets past.
 _Avoid_: Teleporter, portal
 
 **Fallen**:

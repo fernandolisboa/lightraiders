@@ -23,7 +23,7 @@ namespace LightRaiders
         /// <summary>Planar reach for using a gate (same as a door).</summary>
         public const float UseRadius = 1.5f;
         public const float UseHeightTolerance = 2f;
-        /// <summary>Shared cooldown after any use (PRD #31 tuning).</summary>
+        /// <summary>Shared cooldown after a use of a ready pair (PRD #31 tuning).</summary>
         public const float CooldownSeconds = 90f;
         /// <summary>Arrival distance in front of the partner gate, beyond UseRadius.</summary>
         public const float ExitDistance = 2.5f;

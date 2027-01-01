@@ -214,6 +214,7 @@ namespace LightRaiders.Tests
                     && fresh.ObjectId != deadId,
                 "The Raider never respawned.", 15f);
             Assert.That(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned).GetComponent<RaiderInventory>().CountOf(LootFamily.Relics), Is.EqualTo(0));
+            Assert.That(RaiderInventory.WornRelicOf(NetworkSessionHarness.FindRaider(server.ServerManager.Objects.Spawned)), Is.EqualTo(ItemId.None));
         }
 
         // ----- helpers -----
