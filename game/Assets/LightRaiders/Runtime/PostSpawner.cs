@@ -7,7 +7,7 @@ namespace LightRaiders
 {
     /// <summary>
     /// Server-side spawner for static networked map fixtures (Exfil sites #38,
-    /// Hatches #39): one instance of a prefab per post when the server starts,
+    /// Hatches #39, loot containers #90): one instance of a prefab per post when the server starts,
     /// each stamped with its post's Layer before spawn (ADR-0008). Same shape as
     /// <see cref="DummyTargetSpawner"/>; one component per fixture type.
     /// </summary>

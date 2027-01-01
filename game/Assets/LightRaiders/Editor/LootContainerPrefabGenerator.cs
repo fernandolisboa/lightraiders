@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 namespace LightRaiders.Editor
 {
     /// <summary>
-    /// Builds the graybox loot container prefab (#90): a networked, Layer-scoped crate whose lid goes away once it has
+    /// Builds the graybox loot container prefab (#90): a networked, Layer-scoped box whose lid goes away once it has
     /// been searched. Collider-free like the other fixtures, so it never blocks movement or a shot. Idempotent and
     /// GUID-stable.
     /// </summary>
@@ -30,8 +30,8 @@ namespace LightRaiders.Editor
             root.AddComponent<LootHolder>();
             LootContainer container = root.AddComponent<LootContainer>();
 
-            CreateBox(root.transform, "Body", new Vector3(0f, 0.35f, 0f), new Vector3(1.2f, 0.7f, 0.8f), body);
-            container.SetLid(CreateBox(root.transform, "Lid", new Vector3(0f, 0.75f, 0f), new Vector3(1.3f, 0.1f, 0.9f), lidMaterial));
+            CreatePart(root.transform, "Body", new Vector3(0f, 0.35f, 0f), new Vector3(1.2f, 0.7f, 0.8f), body);
+            container.SetLid(CreatePart(root.transform, "Lid", new Vector3(0f, 0.75f, 0f), new Vector3(1.3f, 0.1f, 0.9f), lidMaterial));
 
             PrefabUtility.SaveAsPrefabAsset(root, SessionAssetPaths.LootContainerPrefab);
             Object.DestroyImmediate(root);
@@ -39,16 +39,11 @@ namespace LightRaiders.Editor
             RefreshDefaultPrefabsMenu.RebuildDefaultPrefabs();
         }
 
-        private static GameObject CreateBox(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
+        private static GameObject CreatePart(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
         {
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = name;
-            box.transform.SetParent(parent);
-            box.transform.localPosition = position;
-            box.transform.localScale = scale;
-            Object.DestroyImmediate(box.GetComponent<Collider>());
-            box.GetComponent<Renderer>().sharedMaterial = material;
-            return box;
+            GameObject part = MatinsGenerator.CreateBox(parent, name, position, scale, material);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            return part;
         }
     }
 }

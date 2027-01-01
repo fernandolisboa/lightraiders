@@ -80,7 +80,7 @@ namespace LightRaiders.Editor
 
         /* Loot containers (#90), in the numbers of PRD #82: 2 per district, 1-2 in a Small interior, 3-4 in a Large one
          * and 3 in the Undercroft. An interior with an odd index uses one slot more than the minimum. Outside they hug
-         * the side walls, off the patrol routes; inside they sit in the corners and along the walls, away from the
+         * the side walls, where patrols pass close by; inside they sit in the corners and along the walls, away from the
          * door; the Undercroft has one at each dead end and one between two stairs. Local XZ. */
         private static readonly Vector2[] DistrictContainerSlots = { new Vector2(-18f, 5f), new Vector2(18f, -5f) };
         private static readonly Vector2[] SmallContainerSlots = { new Vector2(-5f, 5f), new Vector2(5f, -2f) };
@@ -317,7 +317,7 @@ namespace LightRaiders.Editor
             EditorUtility.SetDirty(spawner);
         }
 
-        /// <summary>A PostSpawner for one fixture type (Exfil sites, Hatches) on the session object.</summary>
+        /// <summary>A PostSpawner for one fixture type (Exfil sites, Hatches, loot containers) on the session object.</summary>
         private static void BuildPostSpawner(NetworkManager networkManager, string prefabPath, Transform[] posts)
         {
             NetworkObject prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(prefabPath);
@@ -499,7 +499,7 @@ namespace LightRaiders.Editor
             return door;
         }
 
-        private static GameObject CreateBox(Transform parent, string name, Vector3 localPosition, Vector3 scale, Material material)
+        internal static GameObject CreateBox(Transform parent, string name, Vector3 localPosition, Vector3 scale, Material material)
         {
             GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name = name;

@@ -33,7 +33,7 @@ namespace LightRaiders
         /// <summary>Authoring seam: the generator hands the lid here.</summary>
         public void SetLid(GameObject lid) => _lid = lid;
 
-        /// <summary>Server, before the spawn: makes the loot of this container repeatable.</summary>
+        /// <summary>Server, before the first search: a test passes a seed to know the loot beforehand. The game sets none.</summary>
         public void ServerInitSeed(int seed) => _random = new System.Random(seed);
 
         public override void OnStartNetwork()

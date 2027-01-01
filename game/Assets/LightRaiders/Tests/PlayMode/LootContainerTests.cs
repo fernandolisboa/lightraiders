@@ -152,6 +152,22 @@ namespace LightRaiders.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLoot_IsThatOfThePlaceTheContainerStandsIn()
+        {
+            yield return Arrange();
+            GameObject place = new GameObject("LargeInterior");
+            _sceneObjects.Add(place);
+            place.AddComponent<LayerInfo>().Configure(OtherLayer, "Large interior", LayerSize.Large);
+            // Nearer to the Raider than the one on the Surface.
+            _container = SpawnContainer(Vector3.left, OtherLayer);
+            _server.GetComponent<LayerService>().ServerMove(_a.Server, OtherLayer);
+
+            _a.Scripted.Intent = Interact;
+            yield return _harness.WaitUntil(() => _container.IsOpen, "The search never completed.");
+            Assert.That(SlotsOf(_container), Is.EqualTo(LootRules.Container(LayerKind.LargeInterior, new System.Random(Seed))));
+        }
+
+        [UnityTest]
         public IEnumerator ANewRaid_ClosesTheContainer_AndRollsNewLoot()
         {
             yield return Arrange();
@@ -217,7 +233,7 @@ namespace LightRaiders.Tests
             _server = _harness.CreateNetworkManager(withSpawner: true, spawns: spawns.ToArray());
             _server.ServerManager.StartConnection();
             yield return _harness.WaitUntil(() => _server.ServerManager.Started, "Server did not start.");
-            _container = SpawnContainer();
+            _container = SpawnContainer(Vector3.zero, LayerMember.Surface);
 
             _a = new Player();
             yield return Join(_a);
@@ -226,16 +242,16 @@ namespace LightRaiders.Tests
             yield return _harness.WaitUntil(() => ViewOf(_a) != null && ViewOf(_b) != null, "The container never replicated.");
         }
 
-        private LootContainer SpawnContainer()
+        private LootContainer SpawnContainer(Vector3 position, int layer)
         {
             NetworkObject prefab = null;
 #if UNITY_EDITOR
             prefab = AssetDatabase.LoadAssetAtPath<NetworkObject>(PrefabPath);
 #endif
             Assert.IsNotNull(prefab, "LootContainer prefab missing - run GenerateAll first.");
-            NetworkObject nob = _server.GetPooledInstantiated(prefab, Vector3.zero, Quaternion.identity, true);
+            NetworkObject nob = _server.GetPooledInstantiated(prefab, position, Quaternion.identity, true);
             nob.GetComponent<LootContainer>().ServerInitSeed(Seed);
-            LayerMember.StampBeforeSpawn(nob, LayerMember.Surface);
+            LayerMember.StampBeforeSpawn(nob, layer);
             _server.ServerManager.Spawn(nob);
             return nob.GetComponent<LootContainer>();
         }
